@@ -45,6 +45,7 @@ export function mapCourse(course: CourseWithContent, canSeeFullContent: boolean)
     priceParts: course.priceParts,
     deposit: course.deposit,
     finalProject: course.finalProject,
+    level: course.level,
     modules: [...course.modules]
       .sort((a, b) => a.order - b.order)
       .map((m) => mapModule(m, canSeeFullContent))
@@ -174,6 +175,10 @@ export function mapAdminCourse(course: CourseWithCounts): AdminCourse {
     deposit: course.deposit,
     delivery: course.delivery,
     schedule: course.schedule,
+    tagline: course.tagline,
+    level: course.level,
+    duration: course.duration,
+    finalProject: course.finalProject,
     enrolledCount: course._count.enrollments,
     status: course.status,
     modulesCount: course.modules.length

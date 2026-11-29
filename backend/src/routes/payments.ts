@@ -41,7 +41,7 @@ router.post("/init", async (req, res) => {
   }
 
   const totalDue = paymentPlan === "installment" ? course.priceParts : course.priceFull;
-  const activeCohort = await prisma.cohort.findFirst({ orderBy: { createdAt: "desc" } });
+  // Courses are self-paced: registrations aren't put in a cohort.
 
   const existing = await prisma.enrollment.findUnique({
     where: { userId_courseId: { userId: session.id, courseId } },
@@ -50,16 +50,15 @@ router.post("/init", async (req, res) => {
   if (existing?.paymentStatus === "REFUNDED") {
     return res.status(400).json({ error: "This registration was refunded. Please contact admissions to re-register." });
   }
-  // Once anything has been paid, the registration's plan, price and cohort
-  // are settled: paying the balance must not move a student into whichever
-  // cohort is newest or reprice their course.
+  // Once anything has been paid, the registration's plan and price are
+  // settled: paying the balance must not reprice their course.
   const settled = !!existing && existing.amountPaid > 0;
 
   const enrollment = await prisma.enrollment.upsert({
     where: { userId_courseId: { userId: session.id, courseId } },
     update: settled
       ? {}
-      : { source, deliveryMode, paymentPlan, totalDue, ...(activeCohort ? { cohortId: activeCohort.id } : {}) },
+      : { source, deliveryMode, paymentPlan, totalDue },
     create: {
       userId: session.id,
       courseId,
@@ -71,8 +70,7 @@ router.post("/init", async (req, res) => {
       paymentPlan,
       totalDue,
       amountPaid: 0,
-      paymentStatus: "PENDING",
-      ...(activeCohort ? { cohortId: activeCohort.id } : {})
+      paymentStatus: "PENDING"
     }
   });
 

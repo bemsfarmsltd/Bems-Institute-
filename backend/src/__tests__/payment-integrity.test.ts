@@ -94,36 +94,29 @@ describe("payment confirmation", () => {
 });
 
 describe("paying the balance", () => {
-  const cohortIds: string[] = [];
-  afterAll(async () => {
-    await cleanupTestData();
-    await prisma.cohort.deleteMany({ where: { id: { in: cohortIds } } });
-  });
+  afterAll(cleanupTestData);
 
-  it("keeps the student's cohort and plan when they pay the rest", async () => {
-    const original = await prisma.cohort.create({
-      data: { name: "Vitest Integrity A", startDate: new Date("2026-10-01"), endDate: new Date("2026-12-31"), targetStudents: 10, targetRevenue: 1 }
+  it("keeps the student's plan and price when they pay the rest, with no cohort", async () => {
+    // Even with a cohort on record, self-paced registrations don't join it.
+    const legacy = await prisma.cohort.create({
+      data: { name: "Vitest Integrity Legacy", startDate: new Date("2026-10-01"), endDate: new Date("2026-12-31"), targetStudents: 10, targetRevenue: 1 }
     });
-    cohortIds.push(original.id);
     const { agent, userId } = await createTestStudent("integrity-balance");
     const deposit = await init(agent, "installment");
     await confirmPaymentTransaction(deposit.reference, success(deposit.amountKobo));
     const before = await prisma.enrollment.findUniqueOrThrow({
       where: { userId_courseId: { userId, courseId: "web-dev" } }
     });
-    expect(before.cohortId).toBe(original.id);
+    expect(before.cohortId).toBeNull();
 
-    // Next intake opens, then the student pays the balance (the request even
-    // claims the full plan, which used to reprice the registration).
-    const next = await prisma.cohort.create({
-      data: { name: "Vitest Integrity B", startDate: new Date("2027-01-01"), endDate: new Date("2027-03-31"), targetStudents: 10, targetRevenue: 1 }
-    });
-    cohortIds.push(next.id);
+    // The student pays the balance (the request even claims the full plan,
+    // which used to reprice the registration).
     const balance = await init(agent, "full");
     expect(balance.amount).toBe(before.totalDue - before.amountPaid);
 
     const after = await prisma.enrollment.findUniqueOrThrow({ where: { id: before.id } });
-    expect(after.cohortId).toBe(original.id);
+    await prisma.cohort.delete({ where: { id: legacy.id } });
+    expect(after.cohortId).toBeNull();
     expect(after.paymentPlan).toBe("installment");
     expect(after.totalDue).toBe(before.totalDue);
   });

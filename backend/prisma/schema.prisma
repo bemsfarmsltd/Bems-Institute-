@@ -179,6 +179,12 @@ model SiteSettings {
   // WhatsApp community invite (https://chat.whatsapp.com/...), sent to each
   // student once their registration is confirmed. Never shown publicly.
   whatsappCommunityUrl String @default("")
+  // Admin dashboard goal-vs-actual targets (courses are self-paced, so these
+  // replace the old per-cohort targets). estimatedAdViews is a staff estimate
+  // of how many people saw the outdoor banners (PRD §4.1 step 1).
+  targetStudents    Int      @default(0)
+  targetRevenue     Int      @default(0)
+  estimatedAdViews  Int      @default(0)
   updatedAt         DateTime @updatedAt
 }
 
@@ -393,6 +399,9 @@ model Course {
   priceParts   Int
   deposit      Int
   finalProject String
+  // Who it's for, shown on catalogue cards and used as a filter:
+  // "Beginner" | "Intermediate" | "Advanced".
+  level        String        @default("Beginner")
   isPublished  Boolean       @default(true)
   status       CourseStatus  @default(ACTIVE)
   color        String        @default("#7928CA") // for analytics chart display
@@ -532,9 +541,9 @@ model PaymentTransaction {
   @@index([courseId])
 }
 
-// One admissions intake round (e.g. "October 2026"). Enrollments link to
-// whichever cohort is active when they're created; targets here drive the
-// admin analytics dashboard's goal-vs-actual figures.
+// Legacy: admissions intake rounds from before courses went self-paced
+// (2026-11). Kept for history; new registrations aren't put in a cohort, and
+// the dashboard targets now live on SiteSettings.
 model Cohort {
   id             String       @id @default(cuid())
   name           String
