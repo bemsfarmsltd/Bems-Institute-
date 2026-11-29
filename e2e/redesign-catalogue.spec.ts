@@ -81,6 +81,11 @@ test("home search leads through filtered catalogue to the course enrol box", asy
   await expect(page.getByText("E2E Intermediate Analytics")).toBeHidden();
   await expect(page.getByRole("link", { name: new RegExp(COURSE_TITLE) })).toBeVisible();
 
+  await beginnerFilter.focus();
+  await page.keyboard.press("Enter");
+  await expect(beginnerFilter).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByText("E2E Intermediate Analytics")).toBeVisible();
+
   const shortLengthFilter = page.getByRole("button", {
     name: "Under 2 hours",
     exact: true
@@ -88,6 +93,8 @@ test("home search leads through filtered catalogue to the course enrol box", asy
   await shortLengthFilter.focus();
   await page.keyboard.press("Enter");
   await expect(shortLengthFilter).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("E2E Intermediate Analytics")).toBeHidden();
+  await expect(page.getByRole("link", { name: new RegExp(COURSE_TITLE) })).toBeVisible();
 
   await page.getByRole("link", { name: new RegExp(COURSE_TITLE) }).click();
   await expect(page).toHaveURL(new RegExp(`/courses/${COURSE_SLUG}$`));
