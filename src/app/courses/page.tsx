@@ -1,312 +1,303 @@
 "use client";
 
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
-import { CourseCards } from "@/components/CourseCards";
-import { COURSES } from "@/data/courses";
-import { Clock, ArrowRight, CheckCircle2 } from "lucide-react";
+import { CourseCard } from "@/components/CourseCard";
+import { useLMS } from "@/context/LMSContext";
+import type { CourseLevel } from "@/types/lms";
+import { ArrowRight, RotateCcw, Search, SlidersHorizontal, X } from "lucide-react";
+
+type LevelFilter = "ALL" | CourseLevel;
+type LengthFilter = "ALL" | "UNDER_2H" | "2_TO_5H" | "OVER_5H";
+type SortOption = "popular" | "rated" | "newest" | "price_asc" | "price_desc";
+
+const LEVEL_OPTIONS: { id: LevelFilter; label: string }[] = [
+  { id: "ALL", label: "All levels" },
+  { id: "Beginner", label: "Beginner" },
+  { id: "Intermediate", label: "Intermediate" },
+  { id: "Advanced", label: "Advanced" }
+];
+
+const LENGTH_OPTIONS: { id: LengthFilter; label: string }[] = [
+  { id: "ALL", label: "Any length" },
+  { id: "UNDER_2H", label: "Under 2 hrs" },
+  { id: "2_TO_5H", label: "2–5 hrs" },
+  { id: "OVER_5H", label: "5+ hrs" }
+];
 
 export default function CoursesCatalogPage() {
+  const { courses } = useLMS();
   const [searchQuery, setSearchQuery] = useState("");
+  const [levelFilter, setLevelFilter] = useState<LevelFilter>("ALL");
+  const [lengthFilter, setLengthFilter] = useState<LengthFilter>("ALL");
+  const [sortBy, setSortBy] = useState<SortOption>("popular");
 
-  // Plain window.location read rather than useSearchParams() — this page
-  // doesn't have a Suspense boundary, and a bare browser API avoids needing
-  // one just to pick up the navbar search box's ?q= handoff.
   useEffect(() => {
     if (typeof window === "undefined") return;
     const q = new URLSearchParams(window.location.search).get("q");
-    if (q) {
-      setSearchQuery(q);
-      document.getElementById("tracks-section")?.scrollIntoView({ behavior: "smooth" });
-    }
+    if (q) setSearchQuery(q);
   }, []);
 
-  const matchingCoreTracks = useMemo(() => {
+  const filteredAndSorted = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return COURSES;
-    return COURSES.filter(
-      (c) =>
-        c.title.toLowerCase().includes(q) ||
-        c.tagline.toLowerCase().includes(q) ||
-        c.modules.some((m) => m.toLowerCase().includes(q))
-    );
-  }, [searchQuery]);
 
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const el = document.getElementById("tracks-section");
-    if (el) el.scrollIntoView({ behavior: "smooth" });
+    const filtered = courses.filter((course) => {
+      if (q) {
+        const matchesText =
+          course.title.toLowerCase().includes(q) ||
+          course.tagline.toLowerCase().includes(q) ||
+          course.tutor.toLowerCase().includes(q);
+        if (!matchesText) return false;
+      }
+
+      const level = course.level || "Beginner";
+      if (levelFilter !== "ALL" && level !== levelFilter) {
+        return false;
+      }
+
+      if (lengthFilter !== "ALL") {
+        const mins = course.stats?.totalMinutes ?? 0;
+        if (lengthFilter === "UNDER_2H" && !(mins > 0 && mins < 120)) return false;
+        if (lengthFilter === "2_TO_5H" && !(mins >= 120 && mins <= 300)) return false;
+        if (lengthFilter === "OVER_5H" && !(mins > 300)) return false;
+      }
+
+      return true;
+    });
+
+    const copy = [...filtered];
+    copy.sort((a, b) => {
+      if (sortBy === "popular") {
+        return (b.stats?.students ?? 0) - (a.stats?.students ?? 0);
+      }
+      if (sortBy === "rated") {
+        const ra = a.stats?.rating?.average ?? -1;
+        const rb = b.stats?.rating?.average ?? -1;
+        if (rb !== ra) return rb - ra;
+        return (b.stats?.rating?.count ?? 0) - (a.stats?.rating?.count ?? 0);
+      }
+      if (sortBy === "price_asc") {
+        return a.priceFull - b.priceFull;
+      }
+      if (sortBy === "price_desc") {
+        return b.priceFull - a.priceFull;
+      }
+      return 0;
+    });
+
+    return copy;
+  }, [courses, searchQuery, levelFilter, lengthFilter, sortBy]);
+
+  const hasActiveFilters =
+    searchQuery.trim().length > 0 || levelFilter !== "ALL" || lengthFilter !== "ALL";
+
+  const resetFilters = () => {
+    setSearchQuery("");
+    setLevelFilter("ALL");
+    setLengthFilter("ALL");
+    setSortBy("popular");
   };
 
   return (
-    <div className="min-h-screen bg-white text-[#24292D]">
+    <div className="min-h-screen flex flex-col bg-[#FAF8FF] text-[#24292D]">
       <Navbar />
 
-      <main>
-        {/* 1. Eduport Illustrated Hero Search Banner (Images 1, 2, 4) */}
-        <section className="relative overflow-hidden bg-[#F5F7F9] py-14 md:py-20">
-          {/* Decorative Golden Curved Path */}
-          <svg
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 w-full h-full opacity-55"
-            viewBox="0 0 1440 420"
-            fill="none"
-          >
-            <path
-              d="M60 390 C220 260, 420 340, 580 280 C680 240, 740 160, 820 120"
-              stroke="#F7C32E"
-              strokeWidth="1.5"
-            />
-          </svg>
-
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-              {/* Left Student Vector Illustration (Male Student on Chair with Laptop & Bookshelf) */}
-              <div className="hidden lg:flex lg:col-span-3 justify-center">
-                <svg className="m-pop w-64 h-64" viewBox="0 0 260 260" fill="none">
-                  {/* Bookshelf Top-Left */}
-                  <rect x="24" y="54" width="66" height="5" rx="2" fill="#24292D" />
-                  <rect x="30" y="26" width="10" height="28" rx="1.5" fill="#AE54C6" />
-                  <rect x="41" y="26" width="10" height="28" rx="1.5" fill="#D6293E" />
-                  <rect x="52" y="26" width="10" height="28" rx="1.5" fill="#AE54C6" />
-                  <rect
-                    x="65"
-                    y="27"
-                    width="10"
-                    height="28"
-                    rx="1.5"
-                    transform="rotate(-10 65 27)"
-                    fill="#F7C32E"
-                  />
-                  {/* Blue Chat Bubble */}
-                  <rect x="175" y="92" width="40" height="24" rx="5" fill="#1D68C4" />
-                  <polygon points="175,110 168,118 182,115" fill="#1D68C4" />
-                  <circle cx="186" cy="104" r="2.2" fill="#24292D" />
-                  <circle cx="195" cy="104" r="2.2" fill="#24292D" />
-                  <circle cx="204" cy="104" r="2.2" fill="#24292D" />
-                  {/* Blue Chair */}
-                  <path
-                    d="M68 118C60 118 55 135 58 175H122V150H78L72 118H68Z"
-                    fill="#AE54C6"
-                  />
-                  <path d="M65 175L56 242M112 175L120 242M60 212H116" stroke="#AE54C6" strokeWidth="4.5" />
-                  {/* Student Body & Coral Shirt */}
-                  <path
-                    d="M78 88C64 92 58 116 62 156H122L126 96C116 88 94 86 78 88Z"
-                    fill="#FF6B5B"
-                  />
-                  {/* Student Head & Beard */}
-                  <circle cx="104" cy="64" r="16" fill="#F4A27E" />
-                  <path
-                    d="M92 64C92 74 98 80 106 80C114 80 118 73 118 65H92Z"
-                    fill="#24292D"
-                  />
-                  <path
-                    d="M88 58C88 46 98 40 110 42C118 43 122 50 120 58C112 52 96 52 88 58Z"
-                    fill="#24292D"
-                  />
-                  {/* Trousers & Yellow Sneakers */}
-                  <path
-                    d="M64 156H126L164 218L150 226L114 176H98L116 226H100L64 156Z"
-                    fill="#2E3238"
-                  />
-                  <rect x="98" y="226" width="26" height="11" rx="4" fill="#F7A600" />
-                  <rect x="152" y="216" width="26" height="11" rx="4" transform="rotate(-22 152 216)" fill="#F7A600" />
-                  {/* White Laptop */}
-                  <path d="M108 148H154L166 116H132L120 148" fill="#E8EEF5" />
-                  <rect x="96" y="146" width="52" height="5" rx="2.5" fill="#CBD5E1" />
-                  {/* Potted Plant Bottom-Left */}
-                  <path d="M26 210H52L48 242H30L26 210Z" fill="#C48B45" />
-                  <path d="M39 210C28 190 22 172 28 160C34 174 38 192 39 210Z" fill="#65A30D" />
-                  <path d="M39 210C38 184 42 164 50 154C52 172 46 194 39 210Z" fill="#4D7C0F" />
-                </svg>
-              </div>
-
-              {/* Center Search Column */}
-              <div className="lg:col-span-6 text-center relative">
-                {/* Purple Starburst Top-Center */}
-                <svg
-                  aria-hidden="true"
-                  className="w-6 h-6 text-[#A16EBD] mx-auto mb-5"
-                  viewBox="0 0 24 24"
-                  fill="currentColor"
-                >
-                  <path d="M12 0L14.2 8.2L21.5 4.5L16.5 11L24 13.5L15.8 15L19.5 22.5L12.8 17.2L9.5 24L9.2 15.8L1.5 18.5L7.2 12.2L0 8.5L8.2 8.2L6.5 0.5L12 6.8L12 0Z" />
-                </svg>
-
-                {/* Orange Plus Left Accent */}
-                <span
-                  aria-hidden="true"
-                  className="hidden sm:block absolute top-10 -left-4 text-3xl font-extrabold text-[#FD7E14]"
-                >
-                  +
-                </span>
-
-                <h1 className="text-3xl sm:text-4xl lg:text-[44px] font-extrabold text-[#24292D] tracking-tight mb-3">
-                  What do you want to learn?
-                </h1>
-                <p className="text-sm sm:text-base text-[#747579] mb-8">
-                  Grow your skill with the most reliable online courses and certifications
-                </p>
-
-                {/* Eduport Search Input Box */}
-                <form
-                  onSubmit={handleSearchSubmit}
-                  className="bg-white rounded-xl p-2 shadow-[0_6px_24px_rgba(24,20,61,0.06)] border border-slate-200/70 flex items-center max-w-xl mx-auto"
-                >
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search course"
-                    className="flex-1 bg-transparent px-4 py-2.5 text-sm text-[#24292D] placeholder:text-[#9A9EA4] focus:outline-none"
-                  />
-                  <button
-                    type="submit"
-                    className="m-press bg-[#24292D] hover:bg-black text-white text-sm font-bold px-6 py-2.5 rounded-lg transition-colors cursor-pointer shrink-0"
-                  >
-                    Search
-                  </button>
-                </form>
-              </div>
-
-              {/* Right Student Vector Illustration (Female Student in Beanbag with Headphones & Laptop) */}
-              <div className="hidden lg:flex lg:col-span-3 justify-center">
-                <svg className="m-pop w-64 h-64" viewBox="0 0 260 260" fill="none">
-                  {/* Green Wall Clock */}
-                  <circle cx="46" cy="100" r="22" fill="white" stroke="#AE54C6" strokeWidth="4.5" />
-                  <path d="M46 100L38 92M46 100L56 94" stroke="#24292D" strokeWidth="2" strokeLinecap="round" />
-                  {/* Coral Question Speech Bubble */}
-                  <circle cx="212" cy="96" r="15" fill="#FF6B5B" />
-                  <polygon points="202,108 195,114 208,111" fill="#FF6B5B" />
-                  <text x="207" y="102" fill="white" fontSize="16" fontWeight="bold">
-                    ?
-                  </text>
-                  {/* Dark Beanbag Chair */}
-                  <ellipse cx="145" cy="195" rx="58" ry="48" fill="#2E3238" />
-                  {/* Student Blue Hoodie & White Tee */}
-                  <path
-                    d="M102 118C92 128 88 156 92 178H186C190 156 184 128 174 118C156 110 120 110 102 118Z"
-                    fill="#AE54C6"
-                  />
-                  <rect x="122" y="116" width="32" height="55" fill="#E8EEF5" />
-                  {/* Student Head, Glasses & Green Headphones */}
-                  <circle cx="138" cy="86" r="17" fill="#F4A27E" />
-                  <circle cx="144" cy="64" r="9" fill="#24292D" />
-                  <path d="M120 86C120 72 130 64 138 64C146 64 156 72 156 86" stroke="#AE54C6" strokeWidth="4" />
-                  <ellipse cx="155" cy="88" rx="4.5" ry="7" fill="#AE54C6" />
-                  {/* Green Crossed Legs & Yellow Shoes */}
-                  <path
-                    d="M84 176C78 190 98 214 138 214C178 214 198 190 192 176C174 170 102 170 84 176Z"
-                    fill="#AE54C6"
-                  />
-                  <rect x="96" y="206" width="24" height="12" rx="4" transform="rotate(-25 96 206)" fill="#F7A600" />
-                  <rect x="156" y="196" width="24" height="12" rx="4" transform="rotate(25 156 196)" fill="#F7A600" />
-                  {/* Dark Laptop with # Sticker */}
-                  <rect x="108" y="140" width="58" height="38" rx="4" fill="#24292D" />
-                  <text x="148" y="170" fill="#F7A600" fontSize="14" fontWeight="bold">
-                    #
-                  </text>
-                  {/* Pink Vase & Green Leaves Bottom-Left */}
-                  <ellipse cx="64" cy="228" rx="22" ry="14" fill="#FF6B5B" />
-                  <rect x="56" y="206" width="16" height="12" rx="2" fill="#E05344" />
-                  <path d="M64 206C46 196 34 184 32 172C48 176 58 190 64 206Z" fill="#AE54C6" />
-                  <path d="M64 206C68 186 78 172 90 166C88 182 76 196 64 206Z" fill="#099268" />
-                </svg>
-              </div>
+      <main className="flex-1">
+        {/* Search Header */}
+        <section className="bg-white border-b border-[#F1E2F5] py-10 sm:py-14">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="max-w-3xl mx-auto text-center space-y-3 mb-7">
+              <span className="inline-block text-xs font-extrabold uppercase tracking-wider text-[#AE54C6]">
+                Self-paced BEMS courses
+              </span>
+              <h1 className="text-3xl sm:text-4xl lg:text-[42px] font-black text-[#303654] tracking-tight">
+                What do you want to learn?
+              </h1>
+              <p className="text-sm sm:text-base text-[#645F80]">
+                Enrol any time, watch free preview lessons first, and learn at your own pace with
+                tutor feedback and optional live sessions.
+              </p>
             </div>
+
+            <form
+              onSubmit={(e) => e.preventDefault()}
+              role="search"
+              aria-label="Search courses"
+              className="max-w-2xl mx-auto bg-[#FAF8FF] rounded-2xl p-2 border border-[#E5C8ED] shadow-xs flex items-center gap-2"
+            >
+              <Search className="w-5 h-5 text-[#AE54C6] ml-3 shrink-0" aria-hidden="true" />
+              <label htmlFor="catalogue-search" className="sr-only">
+                Search by course title, topic, or tutor
+              </label>
+              <input
+                id="catalogue-search"
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search by course title, skill, or tutor…"
+                className="flex-1 min-w-0 bg-transparent px-2 py-2.5 text-sm text-[#24292D] placeholder:text-[#747579] focus:outline-none"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  aria-label="Clear search"
+                  className="p-2 rounded-lg text-[#645F80] hover:text-[#303654] hover:bg-white cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </form>
           </div>
         </section>
 
-        {/* 2. BEMS Specialized Career Tracks & Popular Courses */}
-        <section id="tracks-section" className="py-12 bg-[#FAFBFD] border-t border-slate-100">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div data-reveal className="flex flex-col sm:flex-row sm:items-end justify-between mb-8 gap-4">
+        {/* Filters + Grid */}
+        <section className="py-8 sm:py-12">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+            {/* Filter & Sort Controls */}
+            <div className="bg-white rounded-2xl border border-[#F1E2F5] p-4 sm:p-5 space-y-4 shadow-2xs">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div className="space-y-2.5">
+                  <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter by level">
+                    <span className="inline-flex items-center gap-1 text-xs font-bold text-[#645F80] mr-1">
+                      <SlidersHorizontal className="w-3.5 h-3.5 text-[#AE54C6]" />
+                      Level:
+                    </span>
+                    {LEVEL_OPTIONS.map((opt) => {
+                      const active = levelFilter === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => setLevelFilter(opt.id)}
+                          className={`m-press px-3 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
+                            active
+                              ? "bg-[#303654] text-white border-[#303654]"
+                              : "bg-[#FAF8FF] text-[#303654] border-[#F1E2F5] hover:border-[#AE54C6]"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter by length">
+                    <span className="text-xs font-bold text-[#645F80] mr-1">Length:</span>
+                    {LENGTH_OPTIONS.map((opt) => {
+                      const active = lengthFilter === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => setLengthFilter(opt.id)}
+                          className={`m-press px-3 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
+                            active
+                              ? "bg-[#AE54C6] text-white border-[#AE54C6]"
+                              : "bg-[#FAF8FF] text-[#303654] border-[#F1E2F5] hover:border-[#AE54C6]"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between sm:justify-end gap-3 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100">
+                  <div className="text-xs font-bold text-[#645F80]">
+                    Showing{" "}
+                    <span className="text-[#303654]">{filteredAndSorted.length}</span> of{" "}
+                    {courses.length} {courses.length === 1 ? "course" : "courses"}
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <label htmlFor="catalogue-sort" className="text-xs font-bold text-[#645F80]">
+                      Sort:
+                    </label>
+                    <select
+                      id="catalogue-sort"
+                      value={sortBy}
+                      onChange={(e) => setSortBy(e.target.value as SortOption)}
+                      className="px-3 py-2 rounded-xl border border-[#E5C8ED] bg-[#FAF8FF] text-xs font-bold text-[#303654] focus:outline-none focus:ring-2 focus:ring-[#AE54C6]"
+                    >
+                      <option value="popular">Most popular</option>
+                      <option value="rated">Highest rated</option>
+                      <option value="newest">Newest</option>
+                      <option value="price_asc">Price: low to high</option>
+                      <option value="price_desc">Price: high to low</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Course Grid */}
+            {courses.length === 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                {[0, 1, 2, 3].map((i) => (
+                  <div
+                    key={i}
+                    className="bg-white rounded-2xl border border-slate-100 overflow-hidden animate-pulse"
+                  >
+                    <div className="aspect-video bg-slate-100" />
+                    <div className="p-5 space-y-3">
+                      <div className="h-4 w-3/4 bg-slate-100 rounded" />
+                      <div className="h-3 w-full bg-slate-100 rounded" />
+                      <div className="h-3 w-1/2 bg-slate-100 rounded" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : filteredAndSorted.length === 0 ? (
+              <div className="bg-white rounded-2xl border border-[#F1E2F5] p-10 text-center space-y-4">
+                <h2 className="text-lg font-black text-[#303654]">No courses match those filters</h2>
+                <p className="text-sm text-[#645F80] max-w-md mx-auto">
+                  Try clearing your search or switching back to all levels and lengths.
+                </p>
+                {hasActiveFilters && (
+                  <button
+                    type="button"
+                    onClick={resetFilters}
+                    className="m-press inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#AE54C6] text-white text-xs font-bold cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" /> Reset filters
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                {filteredAndSorted.map((course, idx) => (
+                  <CourseCard key={course.id} course={course} eagerImage={idx < 4} />
+                ))}
+              </div>
+            )}
+
+            {/* Tuition plan link */}
+            <div className="bg-white rounded-2xl border border-[#F1E2F5] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
-                <span className="text-xs font-extrabold uppercase tracking-wider text-[#AE54C6] block mb-1">
-                  BEMS UMUAHIA &amp; ONLINE COHORT
-                </span>
-                <h2 className="text-2xl sm:text-3xl font-extrabold text-[#24292D]">
-                  Career-Ready Certification Tracks ({matchingCoreTracks.length})
+                <h2 className="text-base font-black text-[#303654]">
+                  Pay in full or spread tuition in 3 parts
                 </h2>
+                <p className="text-xs sm:text-sm text-[#645F80]">
+                  Start with a deposit today, then two parts at 30 and 60 days — or save 12% by
+                  paying in full.
+                </p>
               </div>
               <Link
                 href="/subscriptions"
-                className="m-press inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[#AE54C6] hover:underline"
+                className="m-press inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#303654] text-white text-xs font-bold shrink-0"
               >
-                <span>Compare Tuition &amp; 3-Part Installment Plans</span>
-                <ArrowRight className="w-4 h-4" />
+                <span>Compare payment plans</span>
+                <ArrowRight className="w-3.5 h-3.5" />
               </Link>
-            </div>
-
-            <div data-reveal-group className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {matchingCoreTracks.map((track) => (
-                <div
-                  key={track.id}
-                  className="m-lift bg-white rounded-2xl border border-slate-200/80 p-6 shadow-2xs flex flex-col justify-between"
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2 mb-3">
-                      <span className="text-xs font-bold px-3 py-1 rounded-md bg-[#F7EDF9] text-[#AE54C6]">
-                        {track.badge}
-                      </span>
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#747579]">
-                        <Clock className="w-3.5 h-3.5 text-[#AE54C6]" /> {track.duration} ·{" "}
-                        {track.schedule}
-                      </span>
-                    </div>
-
-                    <Link href={`/courses/${track.id}`}>
-                      <h3 className="text-xl font-extrabold text-[#24292D] hover:text-[#AE54C6] transition-colors mb-1.5">
-                        {track.title}
-                      </h3>
-                    </Link>
-                    <p className="text-xs sm:text-sm text-[#747579] mb-4">{track.tagline}</p>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-5">
-                      {track.modules.slice(0, 4).map((m, i) => (
-                        <div key={i} className="flex items-start gap-1.5 text-xs text-[#24292D]">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-[#AE54C6] shrink-0 mt-0.5" />
-                          <span className="line-clamp-1">{m}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
-                    <div>
-                      <span className="text-lg font-extrabold text-[#24292D]">
-                        ₦{track.priceFull.toLocaleString()}
-                      </span>
-                      <span className="text-xs text-[#747579] ml-2">
-                        (or ₦{track.deposit.toLocaleString()} deposit)
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2.5">
-                      <Link
-                        href={`/courses/${track.id}`}
-                        className="m-press text-xs font-bold text-[#24292D] hover:text-[#AE54C6] px-3 py-2 rounded-lg border border-slate-200"
-                      >
-                        Syllabus
-                      </Link>
-                      <Link
-                        href={`/subscriptions?course=${track.id}`}
-                        className="m-press text-xs font-bold bg-[#AE54C6] hover:bg-[#A03BBC] text-white px-4 py-2 rounded-lg transition-colors"
-                      >
-                        Enroll
-                      </Link>
-                    </div>
-                  </div>
-                </div>
-              ))}
             </div>
           </div>
         </section>
-
-        {/* Include Most Popular Courses & Become an Instructor Banner */}
-        <CourseCards />
       </main>
 
       <Footer />
