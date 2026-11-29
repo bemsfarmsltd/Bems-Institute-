@@ -457,7 +457,7 @@ export default function CourseDetailPage({
                                   {lesson.title}
                                 </span>
                                 {lesson.isFreePreview && !enrolled && (
-                                  <Link href={`/learn/${course.slug}/${lesson.id}`}>
+                                  <Link href={`/learn/${course.slug}/${lesson.id}`} aria-label={`Free preview: ${lesson.title}`}>
                                     <Badge variant="green" className="text-[10px] py-0 px-2 hover:opacity-90">
                                       Free preview
                                     </Badge>
@@ -474,15 +474,20 @@ export default function CourseDetailPage({
                             <span className="text-xs text-[#645F80] font-mono">
                               {lesson.duration}
                             </span>
+                            {/* The link carries the lesson name for screen readers; the
+                                inner button is visual only, so it's one Tab stop. */}
                             {canWatch ? (
-                              <Link href={`/learn/${course.slug}/${lesson.id}`}>
-                                <Button size="sm" variant={completed ? "outline" : "primary"} className="text-xs font-bold">
+                              <Link
+                                href={`/learn/${course.slug}/${lesson.id}`}
+                                aria-label={`${completed ? "Review" : lesson.isFreePreview && !enrolled ? "Watch preview" : "Watch"}: ${lesson.title}`}
+                              >
+                                <Button tabIndex={-1} size="sm" variant={completed ? "outline" : "primary"} className="text-xs font-bold">
                                   {completed ? "Review" : lesson.isFreePreview && !enrolled ? "Watch preview" : "Watch"}
                                 </Button>
                               </Link>
                             ) : (
-                              <Link href={`/learn/${course.slug}/${lesson.id}`}>
-                                <Button size="sm" variant="outline" className="border-amber-200 text-amber-800 hover:bg-amber-50 gap-1 text-xs font-bold">
+                              <Link href={`/learn/${course.slug}/${lesson.id}`} aria-label={`Unlock: ${lesson.title}`}>
+                                <Button tabIndex={-1} size="sm" variant="outline" className="border-amber-200 text-amber-800 hover:bg-amber-50 gap-1 text-xs font-bold">
                                   <Lock className="w-3 h-3 text-amber-600" /> Unlock
                                 </Button>
                               </Link>

@@ -3,6 +3,11 @@ import { expect, test, type Page } from "@playwright/test";
 const COURSE_TITLE = "E2E Test Course";
 const COURSE_SLUG = "e2e-test-course";
 const PREVIEW_TITLE = "E2E Free Preview Lesson";
+// Home hero search, and the catalogue search box (its own label).
+const HOME_SEARCH = { name: "Search courses", exact: true } as const;
+const CATALOGUE_SEARCH = { name: "Search by course title, topic, or tutor" } as const;
+// Each lesson row links with the lesson name, e.g. "Watch preview: <title>".
+const PREVIEW_LINK = { name: `Watch preview: ${PREVIEW_TITLE}` } as const;
 
 let pageErrors: string[] = [];
 let serverErrors: string[] = [];
@@ -64,22 +69,22 @@ test("home search leads through filtered catalogue to the course enrol box", asy
 }) => {
   await page.goto("/");
 
-  const homeSearch = page.getByLabel("Search courses");
+  const homeSearch = page.getByRole("searchbox", HOME_SEARCH);
   await homeSearch.fill("E2E");
   await homeSearch.press("Enter");
   await expect(page).toHaveURL(/\/courses(?:\?.*)?$/);
 
-  const catalogSearch = page.getByLabel("Search courses");
+  const catalogSearch = page.getByRole("searchbox", CATALOGUE_SEARCH);
   await expect(catalogSearch).toHaveValue("E2E");
   await expect(page.getByText("E2E Intermediate Analytics")).toBeVisible();
-  await expect(page.getByRole("link", { name: new RegExp(COURSE_TITLE) })).toBeVisible();
+  await expect(page.getByRole("link", { name: COURSE_TITLE, exact: true })).toBeVisible();
 
   const beginnerFilter = page.getByRole("button", { name: "Beginner", exact: true });
   await beginnerFilter.focus();
   await page.keyboard.press("Enter");
   await expect(beginnerFilter).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText("E2E Intermediate Analytics")).toBeHidden();
-  await expect(page.getByRole("link", { name: new RegExp(COURSE_TITLE) })).toBeVisible();
+  await expect(page.getByRole("link", { name: COURSE_TITLE, exact: true })).toBeVisible();
 
   await beginnerFilter.focus();
   await page.keyboard.press("Enter");
@@ -87,16 +92,16 @@ test("home search leads through filtered catalogue to the course enrol box", asy
   await expect(page.getByText("E2E Intermediate Analytics")).toBeVisible();
 
   const shortLengthFilter = page.getByRole("button", {
-    name: "Under 2 hours",
+    name: "Under 2 hrs",
     exact: true
   });
   await shortLengthFilter.focus();
   await page.keyboard.press("Enter");
   await expect(shortLengthFilter).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText("E2E Intermediate Analytics")).toBeHidden();
-  await expect(page.getByRole("link", { name: new RegExp(COURSE_TITLE) })).toBeVisible();
+  await expect(page.getByRole("link", { name: COURSE_TITLE, exact: true })).toBeVisible();
 
-  await page.getByRole("link", { name: new RegExp(COURSE_TITLE) }).click();
+  await page.getByRole("link", { name: COURSE_TITLE, exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/courses/${COURSE_SLUG}$`));
   await expect(page.getByRole("heading", { name: COURSE_TITLE, level: 1 })).toBeVisible();
   await expect(page.getByRole("link", { name: /enroll/i }).first()).toBeVisible();
@@ -105,7 +110,7 @@ test("home search leads through filtered catalogue to the course enrol box", asy
 test("a signed-out visitor can open the seeded free preview lesson", async ({ page }) => {
   await page.goto(`/courses/${COURSE_SLUG}`);
   await openPreviewModule(page);
-  await page.getByRole("link", { name: new RegExp(PREVIEW_TITLE) }).click();
+  await page.getByRole("link", PREVIEW_LINK).click();
 
   await expect(page).toHaveURL(new RegExp(`/learn/${COURSE_SLUG}/e2e-test-free-preview$`));
   await expect(page.getByRole("heading", { name: PREVIEW_TITLE, level: 1 })).toBeVisible();
@@ -126,7 +131,7 @@ test("catalogue filters and the course lesson list are keyboard operable", async
   await expect(beginnerFilter).toHaveAttribute("aria-pressed", "true");
 
   const shortLengthFilter = page.getByRole("button", {
-    name: "Under 2 hours",
+    name: "Under 2 hrs",
     exact: true
   });
   await shortLengthFilter.focus();
@@ -136,7 +141,7 @@ test("catalogue filters and the course lesson list are keyboard operable", async
   await page.goto(`/courses/${COURSE_SLUG}`);
   await openPreviewModule(page, true);
 
-  const previewLesson = page.getByRole("link", { name: new RegExp(PREVIEW_TITLE) });
+  const previewLesson = page.getByRole("link", PREVIEW_LINK);
   await expect(previewLesson).toBeVisible();
   await previewLesson.focus();
   await page.keyboard.press("Enter");
@@ -152,7 +157,7 @@ test("the home, catalogue, course page, and preview fit a 375px viewport", async
   await assertNoHorizontalOverflow(page);
 
   await page.goto("/courses");
-  await expect(page.getByLabel("Search courses")).toBeVisible();
+  await expect(page.getByRole("searchbox", CATALOGUE_SEARCH)).toBeVisible();
   await assertNoHorizontalOverflow(page);
 
   await page.goto(`/courses/${COURSE_SLUG}`);
@@ -160,7 +165,7 @@ test("the home, catalogue, course page, and preview fit a 375px viewport", async
   await assertNoHorizontalOverflow(page);
 
   await openPreviewModule(page);
-  await page.getByRole("link", { name: new RegExp(PREVIEW_TITLE) }).click();
+  await page.getByRole("link", PREVIEW_LINK).click();
   await expect(page.getByRole("heading", { name: PREVIEW_TITLE, level: 1 })).toBeVisible();
   await assertNoHorizontalOverflow(page);
 });

@@ -40,9 +40,11 @@ export function CourseCard({
   return (
     <article className="m-lift group bg-white rounded-2xl border border-slate-200/80 shadow-[0_4px_24px_rgba(24,20,61,0.05)] overflow-hidden flex flex-col justify-between">
       <div>
-        {/* 16:9 Track Photo */}
+        {/* 16:9 Track Photo (same link as the title, so kept out of the Tab order) */}
         <Link
           href={`/courses/${course.slug}`}
+          tabIndex={-1}
+          aria-hidden="true"
           className="relative aspect-video w-full bg-[#303654] overflow-hidden block focus-visible:outline-2 focus-visible:outline-[#AE54C6]"
         >
           <Image
@@ -136,6 +138,7 @@ export function CourseCard({
             </div>
             <Link
               href={`/courses/${course.slug}`}
+              aria-label={`Continue learning: ${course.title}`}
               className="m-press w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#303654] hover:bg-[#24292D] text-white text-xs font-bold py-2.5 transition-colors"
             >
               <span>Continue learning</span>
@@ -154,6 +157,7 @@ export function CourseCard({
             </div>
             <Link
               href={`/courses/${course.slug}`}
+              aria-label={`View course: ${course.title}`}
               className="m-press inline-flex items-center gap-1 rounded-xl bg-[#AE54C6] hover:bg-[#933EB0] text-white text-xs font-bold px-3.5 py-2.5 transition-colors shrink-0"
             >
               <span>View course</span>
