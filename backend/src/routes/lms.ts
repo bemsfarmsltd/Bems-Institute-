@@ -21,6 +21,8 @@ import { getCommunityUrl } from "@/lib/community";
 import { getMySpace, saveSpaceProfile, ProfileError, syncBadges, durationMinutes } from "@/lib/my-space";
 import { markBadgesSeen } from "@/lib/badges";
 import { safeLink } from "@/lib/portfolio";
+import { attemptRules, cleanAnswers } from "@/lib/quiz";
+import { finishAttempt, afterAttempt } from "@/routes/quizzes";
 
 const router = Router();
 
@@ -72,7 +74,9 @@ router.get("/catalog", async (req, res) => {
 
   return res.json({
     courses: courses.map((c) => ({ ...mapCourse(c, canSeeCourse(c.id)), stats: stats(c) })),
-    quizzes: quizzes.map((q) => mapQuiz(q, canSeeCourse(q.courseId))),
+    // Answer keys only for teaching staff: students get the right answers
+    // and explanations in the review after they submit (routes/quizzes.ts).
+    quizzes: quizzes.map((q) => mapQuiz(q, isStaff)),
     assignments: assignments.map(mapAssignment),
     certificates: certificates.map(mapCertificate)
   });
@@ -373,46 +377,32 @@ router.post("/quiz-attempts", async (req, res) => {
     return res.status(403).json({ error: "You must be enrolled in this course to take its quiz." });
   }
 
-  let correctCount = 0;
-  for (const q of quiz.questions) {
-    if (answers[q.id] === q.correctOption) correctCount++;
+  // Older one-step submit. Timed quizzes must use POST /api/quizzes/:id/start
+  // and /sessions/:id/submit, so the clock is the server's, not the browser's.
+  if (quiz.timeLimitMinutes) {
+    return res.status(400).json({ error: "This quiz is timed: start it from the quiz page." });
   }
-  const score = Math.round((correctCount / quiz.questions.length) * 100);
-  const passed = score >= quiz.passingScore;
-
-  const attempt = await prisma.quizAttempt.create({ data: { userId: session.id, quizId, score, passed, answers } });
-
-  for (const q of quiz.questions) {
-    await recordQuestionAnswered({
-      userId: session.id,
-      courseId: quiz.courseId,
-      questionId: q.id,
-      correct: answers[q.id] === q.correctOption
-    });
+  const previous = await prisma.quizAttempt.findMany({ where: { userId: session.id, quizId }, select: { createdAt: true } });
+  const rules = attemptRules(quiz, previous, new Date(), isTeachingStaff(session));
+  if (rules.blocked) {
+    return res.status(409).json({ error: rules.blocked, attemptsLeft: rules.attemptsLeft, nextAllowedAt: rules.nextAllowedAt?.toISOString() ?? null });
   }
-  await recordQuizCompleted({ userId: session.id, courseId: quiz.courseId, quizId, score, passed });
-  await touchLearningStreak(session.id);
 
-  await createNotification({
-    userId: session.id,
-    title: passed ? `Quiz Passed (${score}%): ${quiz.title}` : `Quiz Completed (${score}%): ${quiz.title}`,
-    message: passed
-      ? "Your LearnIQ Concept Mastery scores and study recommendations have been updated."
-      : `Passing score is ${quiz.passingScore}%. Check your LearnIQ Insights for targeted review lessons.`,
-    category: "GAMIFICATION",
-    linkUrl: "/dashboard"
-  });
+  const cleaned = cleanAnswers(quiz.questions, answers);
+  const { attempt, graded } = await finishAttempt({ userId: session.id, quiz, answers: cleaned, timeTakenSeconds: null });
+  await afterAttempt(session.id, quiz, graded);
 
-  const result: QuizResult = {
+  const result: QuizResult & { review: typeof graded.review; pointsEarned: number; pointsPossible: number } = {
     quizId,
     userId: session.id,
-    score,
-    passed,
-    selectedAnswers: answers,
-    attemptedAt: attempt.createdAt.toISOString()
+    score: graded.score,
+    passed: graded.passed,
+    selectedAnswers: cleaned,
+    attemptedAt: attempt.createdAt.toISOString(),
+    review: graded.review,
+    pointsEarned: graded.pointsEarned,
+    pointsPossible: graded.pointsPossible
   };
-
-  await syncBadges(session.id);
   return res.json({ result });
 });
 

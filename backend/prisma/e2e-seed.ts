@@ -207,6 +207,150 @@ async function main() {
       }
     });
 
+    const quizCourse = await prisma.course.upsert({
+      where: { slug: "e2e-quiz-course" },
+      update: {
+        title: "E2E Quiz Course",
+        duration: "Self-paced",
+        level: "Beginner",
+        status: "ACTIVE",
+        isPublished: true
+      },
+      create: {
+        slug: "e2e-quiz-course",
+        title: "E2E Quiz Course",
+        tutor: "E2E Tutor",
+        tutorRole: "Tutor",
+        tagline: "A course seeded for quiz browser tests.",
+        duration: "Self-paced",
+        level: "Beginner",
+        priceFull: 1000,
+        priceParts: 1000,
+        deposit: 1000,
+        finalProject: "E2E quiz test project",
+        status: "ACTIVE",
+        isPublished: true
+      }
+    });
+
+    await prisma.enrollment.upsert({
+      where: {
+        userId_courseId: { userId: student.id, courseId: quizCourse.id }
+      },
+      update: {
+        status: "ACTIVE",
+        paymentPlan: "full",
+        amountPaid: 1000,
+        totalDue: 1000,
+        paymentStatus: "PAID_FULL",
+        paymentReference: "e2e-quiz-enrollment",
+        source: "e2e"
+      },
+      create: {
+        userId: student.id,
+        courseId: quizCourse.id,
+        status: "ACTIVE",
+        paymentPlan: "full",
+        amountPaid: 1000,
+        totalDue: 1000,
+        paymentStatus: "PAID_FULL",
+        paymentReference: "e2e-quiz-enrollment",
+        source: "e2e"
+      }
+    });
+
+    const quiz = await prisma.quiz.upsert({
+      where: { id: "e2e-all-question-types" },
+      update: {
+        title: "E2E All Question Types Quiz",
+        description: "A timed quiz covering each supported question type.",
+        passingScore: 75,
+        timeLimitMinutes: 1,
+        shuffleQuestions: false,
+        shuffleOptions: false,
+        maxAttempts: 1,
+        retakeCooldownMinutes: 0,
+        courseId: quizCourse.id
+      },
+      create: {
+        id: "e2e-all-question-types",
+        title: "E2E All Question Types Quiz",
+        description: "A timed quiz covering each supported question type.",
+        passingScore: 75,
+        timeLimitMinutes: 1,
+        shuffleQuestions: false,
+        shuffleOptions: false,
+        maxAttempts: 1,
+        retakeCooldownMinutes: 0,
+        courseId: quizCourse.id
+      }
+    });
+
+    const quizQuestions = [
+      {
+        id: "e2e-quiz-single",
+        type: "SINGLE",
+        prompt: "E2E single-choice question",
+        options: ["Incorrect single answer", "Correct single answer"],
+        correctOption: 1,
+        correctOptions: [1],
+        acceptedAnswers: [],
+        order: 1,
+        explanation: "The single-choice answer is correct."
+      },
+      {
+        id: "e2e-quiz-multiple",
+        type: "MULTIPLE",
+        prompt: "E2E multiple-select question",
+        options: ["Correct multiple A", "Distractor multiple", "Correct multiple B"],
+        correctOption: 0,
+        correctOptions: [0, 2],
+        acceptedAnswers: [],
+        order: 2,
+        explanation: "Select both correct options and no distractors."
+      },
+      {
+        id: "e2e-quiz-true-false",
+        type: "TRUE_FALSE",
+        prompt: "E2E true-or-false question",
+        options: ["True", "False"],
+        correctOption: 0,
+        correctOptions: [0],
+        acceptedAnswers: [],
+        order: 3,
+        explanation: "The seeded statement is true."
+      },
+      {
+        id: "e2e-quiz-short-text",
+        type: "SHORT_TEXT",
+        prompt: "E2E short-text question",
+        options: [],
+        correctOption: 0,
+        correctOptions: [],
+        acceptedAnswers: ["BEMS"],
+        order: 4,
+        explanation: "The accepted short answer is BEMS."
+      }
+    ];
+
+    for (const question of quizQuestions) {
+      await prisma.question.upsert({
+        where: { id: question.id },
+        update: {
+          ...question,
+          points: 1,
+          imageUrl: null,
+          quizId: quiz.id
+        },
+        create: {
+          ...question,
+          points: 1,
+          imageUrl: null,
+          quizId: quiz.id
+        }
+      });
+    }
+
     await prisma.enrollment.upsert({
       where: {
         userId_courseId: { userId: student.id, courseId: course.id }

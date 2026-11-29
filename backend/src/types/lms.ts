@@ -80,9 +80,19 @@ export interface LessonProgress {
 
 export interface QuizQuestion {
   id: string;
+  /** "SINGLE" | "MULTIPLE" | "TRUE_FALSE" | "SHORT_TEXT" */
+  type?: string;
   prompt: string;
   options: string[];
+  /** -1 unless the caller is teaching staff (answers come in the review after submitting). */
   correctOption: number; // 0-indexed
+  /** Staff only (MULTIPLE). */
+  correctOptions?: number[];
+  /** Staff only (SHORT_TEXT). */
+  acceptedAnswers?: string[];
+  points?: number;
+  imageUrl?: string | null;
+  order?: number;
   explanation: string;
 }
 
@@ -92,6 +102,11 @@ export interface Quiz {
   title: string;
   description: string;
   passingScore: number; // e.g. 70
+  timeLimitMinutes?: number | null;
+  maxAttempts?: number | null;
+  retakeCooldownMinutes?: number;
+  shuffleQuestions?: boolean;
+  shuffleOptions?: boolean;
   questions: QuizQuestion[];
 }
 
@@ -100,7 +115,8 @@ export interface QuizResult {
   userId: string;
   score: number; // percentage
   passed: boolean;
-  selectedAnswers: Record<string, number>;
+  /** questionId → option index, option indexes (MULTIPLE) or typed text (SHORT_TEXT). */
+  selectedAnswers: Record<string, number | number[] | string>;
   attemptedAt: string;
 }
 
