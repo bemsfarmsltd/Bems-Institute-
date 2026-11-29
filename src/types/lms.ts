@@ -117,12 +117,20 @@ export interface LessonProgress {
 // PHASE 2 — ASSESSMENT TYPES
 // -------------------------------------------------------------
 
+export type QuizQuestionType = "SINGLE" | "MULTIPLE" | "TRUE_FALSE" | "SHORT_TEXT";
+
 export interface QuizQuestion {
   id: string;
+  type?: QuizQuestionType;
   prompt: string;
   options: string[];
-  correctOption: number; // 0-indexed
+  correctOption: number; // 0-indexed (-1 for students)
+  correctOptions?: number[];
+  acceptedAnswers?: string[];
+  points?: number;
   explanation: string;
+  imageUrl?: string | null;
+  order?: number;
 }
 
 export interface Quiz {
@@ -131,7 +139,103 @@ export interface Quiz {
   title: string;
   description: string;
   passingScore: number; // e.g. 70
+  timeLimitMinutes?: number | null;
+  maxAttempts?: number | null;
+  retakeCooldownMinutes?: number;
+  shuffleQuestions?: boolean;
+  shuffleOptions?: boolean;
   questions: QuizQuestion[];
+}
+
+export type QuizAnswerValue = number | number[] | string;
+
+export interface QuizAttemptSummary {
+  id: string;
+  score: number;
+  passed: boolean;
+  late: boolean;
+  timeTakenSeconds: number | null;
+  attemptedAt: string;
+}
+
+export interface QuizStatusResponse {
+  quiz: {
+    id: string;
+    title: string;
+    description: string;
+    questionCount: number;
+    pointsPossible: number;
+    passingScore: number;
+    timeLimitMinutes: number | null;
+    maxAttempts: number | null;
+    retakeCooldownMinutes: number;
+    shuffleQuestions: boolean;
+    shuffleOptions: boolean;
+  };
+  attempts: QuizAttemptSummary[];
+  bestScore: number | null;
+  passed: boolean;
+  attemptsUsed: number;
+  attemptsLeft: number | null;
+  nextAllowedAt: string | null;
+  canStart: boolean;
+  blockedReason: string | null;
+  inProgress: {
+    sessionId: string;
+    startedAt: string;
+    deadline: string | null;
+  } | null;
+}
+
+export interface QuizStartOption {
+  index: number;
+  text: string;
+}
+
+export interface QuizStartQuestion {
+  id: string;
+  type: QuizQuestionType;
+  prompt: string;
+  imageUrl: string | null;
+  points: number;
+  options: QuizStartOption[];
+}
+
+export interface QuizStartResponse {
+  sessionId: string;
+  startedAt: string;
+  deadline: string | null;
+  serverTime: string;
+  quiz: QuizStatusResponse["quiz"];
+  questions: QuizStartQuestion[];
+}
+
+export interface QuizReviewItem {
+  questionId: string;
+  type: QuizQuestionType;
+  prompt: string;
+  imageUrl: string | null;
+  options: string[];
+  yourAnswer: QuizAnswerValue | null;
+  correctAnswer: number[] | string[];
+  correct: boolean;
+  points: number;
+  pointsEarned: number;
+  explanation: string;
+}
+
+export interface QuizSubmitResult {
+  attemptId: string;
+  quizId?: string;
+  score: number;
+  passed: boolean;
+  passingScore: number;
+  pointsEarned: number;
+  pointsPossible: number;
+  timeTakenSeconds: number | null;
+  late: boolean;
+  attemptedAt: string;
+  review: QuizReviewItem[];
 }
 
 export interface QuizResult {

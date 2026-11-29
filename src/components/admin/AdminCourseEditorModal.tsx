@@ -2,8 +2,10 @@
 
 import React, { useState } from "react";
 import { apiFetch } from "@/lib/api-client";
+import { useLMS } from "@/context/LMSContext";
+import { AdminQuizEditorModal } from "@/components/admin/AdminQuizEditorModal";
 import type { CourseLevel, LMSCourse } from "@/types/lms";
-import { AlertTriangle, CheckCircle2, PlayCircle, X } from "lucide-react";
+import { AlertTriangle, Award, CheckCircle2, PlayCircle, X } from "lucide-react";
 
 export interface EditableAdminCourse {
   id: string;
@@ -34,6 +36,10 @@ export function AdminCourseEditorModal({
   onClose: () => void;
   onSaved: () => Promise<void> | void;
 }) {
+  const { quizzes } = useLMS();
+  const courseQuizzes = quizzes.filter((q) => q.courseId === course.id);
+  const [editingQuizId, setEditingQuizId] = useState<string | null>(null);
+
   const [title, setTitle] = useState(course.title);
   const [tagline, setTagline] = useState(course.tagline ?? catalogCourse?.tagline ?? "");
   const [badge, setBadge] = useState(course.badge);
@@ -403,7 +409,47 @@ export function AdminCourseEditorModal({
             </div>
           </div>
         )}
+        {/* Quizzes Section */}
+        <div className="pt-4 border-t border-slate-200 space-y-3">
+          <h4 className="text-sm font-extrabold text-[#1D2026] flex items-center gap-2">
+            <Award className="w-4 h-4 text-[#AE54C6]" />
+            Quizzes ({courseQuizzes.length})
+          </h4>
+          {courseQuizzes.length === 0 ? (
+            <p className="text-xs text-[#645F80]">No quizzes attached to this course yet.</p>
+          ) : (
+            <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 overflow-hidden">
+              {courseQuizzes.map((qz) => (
+                <div key={qz.id} className="px-4 py-3 flex items-center justify-between gap-3 bg-white">
+                  <div className="min-w-0">
+                    <div className="text-xs sm:text-sm font-bold text-[#1D2026] truncate">
+                      {qz.title}
+                    </div>
+                    <div className="text-[11px] text-[#645F80]">
+                      Pass: {qz.passingScore}% · {qz.questions.length} questions
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setEditingQuizId(qz.id)}
+                    className="px-3 py-1.5 rounded-lg bg-[#F7EDF9] text-[#AE54C6] hover:bg-[#E5C8ED] text-xs font-bold cursor-pointer shrink-0"
+                  >
+                    Edit Quiz
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
+
+      {editingQuizId && (
+        <AdminQuizEditorModal
+          quizId={editingQuizId}
+          onClose={() => setEditingQuizId(null)}
+          onSaved={onSaved}
+        />
+      )}
     </div>
   );
 }
