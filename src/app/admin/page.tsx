@@ -2230,7 +2230,7 @@ function AdminDashboardContent() {
                       Paid Students
                     </div>
                     <div className="text-[12px] text-[#747579] mt-0.5">
-                      Across active cohort tracks
+                      Across all courses
                     </div>
                   </div>
                   <div className="m-icon w-14 h-14 rounded-full bg-[#AE54C6] text-white flex items-center justify-center shrink-0 shadow-xs">
