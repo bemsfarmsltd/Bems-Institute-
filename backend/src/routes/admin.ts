@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getSessionUser, isStaff, hasCourseAccess } from "@/lib/api-auth";
 import { can, permissionsOf, rolesOf, isStaffRole, ROLE_LABELS } from "@/lib/permissions";
 import { audit, listAudit } from "@/lib/audit";
+import { parseQuestion, QuestionInputError } from "@/lib/quiz";
 import { ensureReceiptNumber, receiptUrl, receiptKind } from "@/lib/receipts";
 import { computeAdminRoster } from "@/lib/admin-roster";
 import { DELIVERY_MODE_LABEL, mapAdminCourse } from "@/lib/lms-mappers";
@@ -872,6 +873,140 @@ router.patch("/lessons/:id", async (req, res) => {
     details: { isFreePreview: lesson.isFreePreview }
   });
   return res.json({ lesson });
+});
+
+// ---- Quiz editor (courses.manage). See lib/quiz.ts for the rules. ----------
+
+function staffQuestion(q: { id: string; type: string; prompt: string; options: string[]; correctOption: number; correctOptions: number[]; acceptedAnswers: string[]; points: number; explanation: string | null; imageUrl: string | null; order: number }) {
+  return { id: q.id, type: q.type, prompt: q.prompt, options: q.options, correctOption: q.correctOption, correctOptions: q.correctOptions, acceptedAnswers: q.acceptedAnswers, points: q.points, explanation: q.explanation ?? "", imageUrl: q.imageUrl, order: q.order };
+}
+
+async function quizForEditor(id: string) {
+  const quiz = await prisma.quiz.findUnique({ where: { id }, include: { questions: { orderBy: [{ order: "asc" }, { createdAt: "asc" }] }, course: { select: { title: true } } } });
+  if (!quiz) return null;
+  return {
+    id: quiz.id, courseId: quiz.courseId, courseTitle: quiz.course.title, title: quiz.title, description: quiz.description,
+    passingScore: quiz.passingScore, timeLimitMinutes: quiz.timeLimitMinutes, maxAttempts: quiz.maxAttempts,
+    retakeCooldownMinutes: quiz.retakeCooldownMinutes, shuffleQuestions: quiz.shuffleQuestions, shuffleOptions: quiz.shuffleOptions,
+    questions: quiz.questions.map(staffQuestion)
+  };
+}
+
+router.get("/quizzes/:id", async (req, res) => {
+  const session = await getSessionUser(req);
+  if (!session || !can(session, "courses.manage")) return res.status(403).json({ error: "You don't have access to this." });
+  const quiz = await quizForEditor(req.params.id);
+  if (!quiz) return res.status(404).json({ error: "Quiz not found." });
+  return res.json({ quiz });
+});
+
+// Quiz rules. Only the fields sent change; null clears a time or attempt limit.
+router.patch("/quizzes/:id", async (req, res) => {
+  const session = await getSessionUser(req);
+  if (!session || !can(session, "courses.manage")) return res.status(403).json({ error: "You don't have access to this." });
+  const body = req.body ?? {};
+  const data: Record<string, string | number | boolean | null> = {};
+  const fail = (error: string) => res.status(400).json({ error });
+  if (body.title !== undefined) {
+    const t = typeof body.title === "string" ? body.title.trim() : "";
+    if (!t || t.length > 120) return fail("title must be 1 to 120 characters.");
+    data.title = t;
+  }
+  if (body.description !== undefined) {
+    const d = typeof body.description === "string" ? body.description.trim() : "";
+    if (d.length > 1000) return fail("description must be 1000 characters or fewer.");
+    data.description = d;
+  }
+  const whole = (v: unknown, min: number, max: number) => Number.isInteger(v) && (v as number) >= min && (v as number) <= max;
+  if (body.passingScore !== undefined) {
+    if (!whole(body.passingScore, 1, 100)) return fail("passingScore must be a whole number from 1 to 100.");
+    data.passingScore = body.passingScore;
+  }
+  if (body.timeLimitMinutes !== undefined) {
+    if (body.timeLimitMinutes !== null && !whole(body.timeLimitMinutes, 1, 300)) return fail("timeLimitMinutes must be 1 to 300 minutes, or null for no limit.");
+    data.timeLimitMinutes = body.timeLimitMinutes;
+  }
+  if (body.maxAttempts !== undefined) {
+    if (body.maxAttempts !== null && !whole(body.maxAttempts, 1, 20)) return fail("maxAttempts must be 1 to 20, or null for unlimited.");
+    data.maxAttempts = body.maxAttempts;
+  }
+  if (body.retakeCooldownMinutes !== undefined) {
+    if (!whole(body.retakeCooldownMinutes, 0, 10080)) return fail("retakeCooldownMinutes must be 0 to 10080 (a week).");
+    data.retakeCooldownMinutes = body.retakeCooldownMinutes;
+  }
+  for (const key of ["shuffleQuestions", "shuffleOptions"] as const) {
+    if (body[key] === undefined) continue;
+    if (typeof body[key] !== "boolean") return fail(`${key} must be true or false.`);
+    data[key] = body[key];
+  }
+  if (Object.keys(data).length === 0) return fail("Nothing to change.");
+  const existing = await prisma.quiz.findUnique({ where: { id: req.params.id }, select: { id: true, title: true } });
+  if (!existing) return res.status(404).json({ error: "Quiz not found." });
+  await prisma.quiz.update({ where: { id: existing.id }, data });
+  await audit({ actor: session, action: "quiz.updated", targetType: "quiz", targetId: existing.id, summary: `Quiz rules updated: ${existing.title}`, details: { fields: Object.keys(data) } });
+  return res.json({ quiz: await quizForEditor(existing.id) });
+});
+
+router.post("/quizzes/:id/questions", async (req, res) => {
+  const session = await getSessionUser(req);
+  if (!session || !can(session, "courses.manage")) return res.status(403).json({ error: "You don't have access to this." });
+  const quiz = await prisma.quiz.findUnique({ where: { id: req.params.id }, select: { id: true, title: true, questions: { select: { order: true } } } });
+  if (!quiz) return res.status(404).json({ error: "Quiz not found." });
+  let input;
+  try {
+    input = parseQuestion(req.body ?? {});
+  } catch (err) {
+    if (err instanceof QuestionInputError) return res.status(400).json({ error: err.message });
+    throw err;
+  }
+  const order = quiz.questions.reduce((m, q) => Math.max(m, q.order), 0) + 1;
+  const question = await prisma.question.create({ data: { ...input, quizId: quiz.id, order } });
+  await audit({ actor: session, action: "quiz.question_added", targetType: "quiz", targetId: quiz.id, summary: `Question added to ${quiz.title}`, details: { questionId: question.id, type: input.type } });
+  return res.json({ question: staffQuestion(question) });
+});
+
+// Replaces a question with the whole edited version (same validation as adding).
+router.patch("/questions/:id", async (req, res) => {
+  const session = await getSessionUser(req);
+  if (!session || !can(session, "courses.manage")) return res.status(403).json({ error: "You don't have access to this." });
+  const existing = await prisma.question.findUnique({ where: { id: req.params.id }, select: { id: true, quizId: true, quiz: { select: { title: true } } } });
+  if (!existing) return res.status(404).json({ error: "Question not found." });
+  let input;
+  try {
+    input = parseQuestion(req.body ?? {});
+  } catch (err) {
+    if (err instanceof QuestionInputError) return res.status(400).json({ error: err.message });
+    throw err;
+  }
+  const question = await prisma.question.update({ where: { id: existing.id }, data: input });
+  await audit({ actor: session, action: "quiz.question_updated", targetType: "quiz", targetId: existing.quizId, summary: `Question edited in ${existing.quiz.title}`, details: { questionId: existing.id, type: input.type } });
+  return res.json({ question: staffQuestion(question) });
+});
+
+router.delete("/questions/:id", async (req, res) => {
+  const session = await getSessionUser(req);
+  if (!session || !can(session, "courses.manage")) return res.status(403).json({ error: "You don't have access to this." });
+  const existing = await prisma.question.findUnique({ where: { id: req.params.id }, select: { id: true, quizId: true, quiz: { select: { title: true, _count: { select: { questions: true } } } } } });
+  if (!existing) return res.status(404).json({ error: "Question not found." });
+  if (existing.quiz._count.questions <= 1) return res.status(400).json({ error: "A quiz needs at least one question. Add another before deleting this one." });
+  await prisma.question.delete({ where: { id: existing.id } });
+  await audit({ actor: session, action: "quiz.question_deleted", targetType: "quiz", targetId: existing.quizId, summary: `Question deleted from ${existing.quiz.title}`, details: { questionId: existing.id } });
+  return res.json({ ok: true });
+});
+
+// The order questions appear in (when not shuffled): every question id, in order.
+router.put("/quizzes/:id/order", async (req, res) => {
+  const session = await getSessionUser(req);
+  if (!session || !can(session, "courses.manage")) return res.status(403).json({ error: "You don't have access to this." });
+  const quiz = await prisma.quiz.findUnique({ where: { id: req.params.id }, select: { id: true, questions: { select: { id: true } } } });
+  if (!quiz) return res.status(404).json({ error: "Quiz not found." });
+  const ids: unknown = req.body?.questionIds;
+  const current = new Set(quiz.questions.map((q) => q.id));
+  if (!Array.isArray(ids) || ids.length !== current.size || new Set(ids).size !== ids.length || !ids.every((id) => typeof id === "string" && current.has(id))) {
+    return res.status(400).json({ error: "questionIds must list every question in this quiz exactly once." });
+  }
+  await prisma.$transaction(ids.map((id, i) => prisma.question.update({ where: { id: id as string }, data: { order: i + 1 } })));
+  return res.json({ quiz: await quizForEditor(quiz.id) });
 });
 
 router.post("/enrollments/:id/payment", async (req, res) => {

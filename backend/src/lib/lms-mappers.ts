@@ -83,18 +83,30 @@ export function mapQuiz(quiz: QuizWithQuestions, canSeeAnswers: boolean): Quiz {
     title: quiz.title,
     description: quiz.description,
     passingScore: quiz.passingScore,
-    questions: quiz.questions.map((q) => mapQuestion(q, canSeeAnswers))
+    timeLimitMinutes: quiz.timeLimitMinutes,
+    maxAttempts: quiz.maxAttempts,
+    retakeCooldownMinutes: quiz.retakeCooldownMinutes,
+    shuffleQuestions: quiz.shuffleQuestions,
+    shuffleOptions: quiz.shuffleOptions,
+    questions: [...quiz.questions]
+      .sort((a, b) => a.order - b.order || a.createdAt.getTime() - b.createdAt.getTime())
+      .map((q) => mapQuestion(q, canSeeAnswers))
   };
 }
 
 function mapQuestion(q: DbQuestion, canSeeAnswers: boolean): QuizQuestion {
   return {
     id: q.id,
+    type: q.type,
     prompt: q.prompt,
     options: q.options,
+    points: q.points,
+    imageUrl: q.imageUrl,
+    order: q.order,
     // -1 never matches a real 0-indexed option, so an ungated client just
     // sees no highlight instead of the real answer.
     correctOption: canSeeAnswers ? q.correctOption : -1,
+    ...(canSeeAnswers ? { correctOptions: q.correctOptions, acceptedAnswers: q.acceptedAnswers } : {}),
     explanation: canSeeAnswers ? (q.explanation || "") : ""
   };
 }

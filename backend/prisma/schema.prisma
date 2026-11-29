@@ -116,6 +116,7 @@ model User {
   enrollments      Enrollment[]
   progress         UserProgress[]
   quizAttempts     QuizAttempt[]
+  quizSessions     QuizSession[]
   submissions      Submission[]
   certificates     Certificate[]
   learningEvents   LearningEvent[]
@@ -660,10 +661,17 @@ model Quiz {
   title        String
   description  String
   passingScore Int           @default(70) // Percentage required to pass
+  // Quiz rules (lib/quiz.ts). No time limit / attempt limit when null.
+  timeLimitMinutes      Int?
+  shuffleQuestions      Boolean @default(true)
+  shuffleOptions        Boolean @default(true)
+  maxAttempts           Int?
+  retakeCooldownMinutes Int     @default(0)
   courseId     String
   course       Course        @relation(fields: [courseId], references: [id], onDelete: Cascade)
   questions    Question[]
   attempts     QuizAttempt[]
+  sessions     QuizSession[]
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
 
@@ -674,9 +682,18 @@ model Question {
   id            String   @id @default(cuid())
   quizId        String
   quiz          Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  // SINGLE | MULTIPLE | TRUE_FALSE | SHORT_TEXT (lib/quiz.ts).
+  type          String   @default("SINGLE")
   prompt        String
-  options       String[] // Stored as array of strings
-  correctOption Int      // Index of correct option (0-based)
+  options       String[] // Answer choices (empty for SHORT_TEXT)
+  correctOption Int      // SINGLE / TRUE_FALSE: index of the correct option (0-based); first of correctOptions otherwise
+  // MULTIPLE: every correct index (all must be chosen, none extra).
+  correctOptions  Int[]    @default([])
+  // SHORT_TEXT: accepted answers, compared ignoring case and extra spaces.
+  acceptedAnswers String[] @default([])
+  points        Int      @default(1)
+  imageUrl      String?
+  order         Int      @default(0)
   explanation   String?
   concepts      QuestionConcept[]
   createdAt     DateTime @default(now())
@@ -693,11 +710,35 @@ model QuizAttempt {
   quiz      Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
   score     Int      // Percentage scored (0-100)
   passed    Boolean
-  answers   Json     // Map of questionId -> selectedOptionIndex
+  answers   Json     // questionId -> option index, option indexes (MULTIPLE) or text (SHORT_TEXT)
+  pointsEarned     Int?
+  pointsPossible   Int?
+  timeTakenSeconds Int?
+  // True when the answers arrived after the time limit (scored 0).
+  late      Boolean  @default(false)
   createdAt DateTime @default(now())
 
   @@index([userId])
   @@index([quizId])
+}
+
+// A started, not yet submitted quiz: when it began, its deadline, and the
+// shuffled question/option order, so a reload resumes the same paper. Only
+// a submitted session becomes a QuizAttempt (what scores and reports read).
+model QuizSession {
+  id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  quizId        String
+  quiz          Quiz      @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  startedAt     DateTime  @default(now())
+  deadline      DateTime?
+  // [{ questionId, optionOrder: number[] }]
+  paper         Json
+  submittedAt   DateTime?
+  attemptId     String?   @unique
+
+  @@index([userId, quizId])
 }
 
 enum AssignmentType {
