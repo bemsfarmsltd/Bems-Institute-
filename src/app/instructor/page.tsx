@@ -57,7 +57,7 @@ function InstructorDashboardContent() {
             <div>
               <div className="flex items-center gap-2 mb-2">
                 <Badge variant="purple">PHASE 3 INSTRUCTOR PORTAL</Badge>
-                <Badge variant="gold">OCTOBER 2026 COHORT</Badge>
+                <Badge variant="gold">TUTOR CONSOLE</Badge>
               </div>
               <h1 className="text-3xl sm:text-4xl font-black tracking-tight">
                 Instructor Studio: {selectedTutor}
@@ -178,7 +178,7 @@ function InstructorDashboardContent() {
               />
             </div>
             <p className="text-xs text-[#8580A3] mt-1">
-              Cohort module completion rate
+              Course module completion rate
             </p>
           </div>
         </div>
@@ -266,7 +266,7 @@ function InstructorDashboardContent() {
                         {student.name}
                       </div>
                       <div className="text-[11px] text-[#8580A3]">
-                        {student.courseTitle} &middot; {student.cohort}
+                        {student.courseTitle}
                       </div>
                     </td>
 

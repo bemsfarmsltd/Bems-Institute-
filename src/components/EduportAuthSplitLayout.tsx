@@ -283,10 +283,10 @@ export default function EduportAuthSplitLayout({
           </div>
         </div>
 
-        {/* Verified facts only (owner-confirmed): Umuahia lab or online, 80 seats a cohort. */}
+        {/* Verified facts only (owner-confirmed): Umuahia lab or online, self-paced. */}
         <div className="w-full max-w-[520px] flex flex-wrap items-center justify-center gap-3 sm:gap-4 pt-2">
           <p className="text-[13px] sm:text-[14px] font-medium text-[#1D2026] text-center">
-            Physical classes in Umuahia or live online · <span className="font-bold">80 seats</span> per cohort
+            Self-paced courses · Physical classes in Umuahia or live online
           </p>
         </div>
       </div>

@@ -294,12 +294,13 @@ export default function LoginPage() {
           <form onSubmit={handleSubmit} className="space-y-5">
             {/* Email Address */}
             <div>
-              <label className="block text-[13.5px] font-medium text-[#475569] mb-2">
+              <label htmlFor="login-email" className="block text-[13.5px] font-medium text-[#475569] mb-2">
                 Email address *
               </label>
               <div className="flex items-center gap-3 bg-[#F3F5F7] rounded-lg px-4 py-3 border border-transparent focus-within:border-[#AE54C6] focus-within:bg-white transition-colors">
                 <EnvelopeIcon />
                 <input
+                  id="login-email"
                   type="email"
                   required
                   value={email}
@@ -312,12 +313,13 @@ export default function LoginPage() {
 
             {/* Password */}
             <div>
-              <label className="block text-[13.5px] font-medium text-[#475569] mb-2">
+              <label htmlFor="login-password" className="block text-[13.5px] font-medium text-[#475569] mb-2">
                 Password *
               </label>
               <div className="flex items-center gap-3 bg-[#F3F5F7] rounded-lg px-4 py-3 border border-transparent focus-within:border-[#AE54C6] focus-within:bg-white transition-colors">
                 <LockIcon />
                 <input
+                  id="login-password"
                   type="password"
                   required
                   value={password}

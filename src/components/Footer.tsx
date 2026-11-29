@@ -126,7 +126,7 @@ export function Footer() {
               </li>
               <li>
                 <Link href="/leaderboard" className="hover:text-[#AE54C6] transition-colors">
-                  Cohort Leaderboard
+                  Leaderboard
                 </Link>
               </li>
               <li>

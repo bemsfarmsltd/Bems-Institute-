@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Cohort Leaderboard",
-  description: "See top-performing students in your BEMS FutureSkills cohort."
+  title: "Leaderboard",
+  description: "See top-performing learners across BEMS FutureSkills courses."
 };
 
 export default function Layout({ children }: { children: React.ReactNode }) {

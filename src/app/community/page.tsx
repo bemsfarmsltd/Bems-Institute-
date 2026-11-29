@@ -88,7 +88,7 @@ export default function CommunityPage() {
           <div>
             <div className="flex items-center gap-2 mb-1">
               <Badge variant="purple">COMMUNITY &amp; PEER LEARNING</Badge>
-              <Badge variant="gold">OCTOBER 2026 COHORT</Badge>
+              <Badge variant="gold">SELF-PACED COMMUNITY</Badge>
             </div>
             <h1 className="text-2xl sm:text-3xl font-black">
               BEMS FutureSkills Community Forum
@@ -137,7 +137,7 @@ export default function CommunityPage() {
             <div className="space-y-4">
               <div className="px-2">
                 <span className="text-xs font-black uppercase tracking-wider text-[#645F80]">
-                  Cohort Channels
+                  Course Channels
                 </span>
               </div>
 

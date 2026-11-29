@@ -60,7 +60,7 @@ export default function GraduatesPage() {
         ) : outcomes.length === 0 ? (
           <div className="text-center py-16">
             <p className="text-sm text-[#747579] max-w-md mx-auto">
-              Our first cohort graduates in early 2027 — check back soon to see where they land.
+              No graduate outcomes published yet — check back soon as our first learners complete their capstone projects.
             </p>
           </div>
         ) : (

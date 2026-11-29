@@ -245,7 +245,7 @@ function InstructorAttendanceContent() {
                   className="w-full px-3.5 py-2.5 rounded-xl border border-[#F1E2F5] text-xs focus:outline-none focus:border-[#AE54C6] cursor-pointer"
                 >
                   <option value="CLASS">Regular Class</option>
-                  <option value="WELCOME">Welcome Session (new cohort kickoff)</option>
+                  <option value="WELCOME">Orientation session</option>
                 </select>
                 {newType === "WELCOME" && (
                   <p className="text-[10.5px] text-[#8580A3] mt-1">

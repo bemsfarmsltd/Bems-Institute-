@@ -70,10 +70,10 @@ export default function LeaderboardPage() {
             <div>
               <div className="flex items-center gap-2 mb-2">
                 <Badge variant="gold">GAMIFICATION ENGINE</Badge>
-                <Badge variant="purple">OCTOBER 2026 COHORT</Badge>
+                <Badge variant="purple">SELF-PACED LEARNERS</Badge>
               </div>
               <h1 className="text-3xl sm:text-4xl font-black tracking-tight">
-                Cohort Leaderboard &amp; Badges
+                Leaderboard &amp; Badges
               </h1>
               <p className="text-xs sm:text-sm text-[#C6BDD3] mt-1">
                 Earn XP points for completed lessons, quiz scores, and certificates — real rankings, computed from your actual progress.
@@ -163,12 +163,12 @@ export default function LeaderboardPage() {
           </div>
         )}
 
-        {/* Cohort Leaderboard Table */}
+        {/* Leaderboard Table */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           <div data-reveal className="lg:col-span-2 bg-white rounded-3xl border border-[#F1E2F5] shadow-xs overflow-hidden">
             <div className="p-6 border-b border-[#F7EDF9] flex items-center justify-between">
               <div>
-                <h3 className="text-xl font-black text-[#303654]">Cohort Top Learners</h3>
+                <h3 className="text-xl font-black text-[#303654]">Top Learners</h3>
                 <p className="text-xs text-[#645F80]">
                   Rankings update as students complete lessons, pass quizzes, and earn certificates.
                 </p>
@@ -263,7 +263,7 @@ export default function LeaderboardPage() {
               <Badge variant="gold">EMPLOYER SHOWCASE</Badge>
               <h4 className="text-lg font-black">Top 10 Leaderboard Recognition</h4>
               <p className="text-xs text-[#E5DDEF] leading-relaxed">
-                The top 10 ranked students in each cohort are featured directly in our institutional employer matchmaking portfolio distributed to hiring tech firms in Lagos, Abuja, and abroad.
+                The top 10 ranked learners in each track are featured directly in our institutional employer matchmaking portfolio distributed to hiring tech firms in Lagos, Abuja, and abroad.
               </p>
               <Link href="/learn/web-dev/assignment/assign-web-dev" className="block pt-1">
                 <Button variant="purple" size="sm" className="w-full text-xs gap-1.5">

@@ -65,7 +65,7 @@ const CAMPAIGN_PRESETS: CampaignQR[] = [
     placement: "Michael Okpara University Gate, Umudike",
     badge: "Outdoor Flex Banner",
     path: "/?utm_source=banner_a&utm_medium=outdoor_qr&utm_campaign=oct2026",
-    description: "Tracks student scans from the MOUAU main gate billboard directly into the October 2026 cohort funnel."
+    description: "Tracks student scans from the MOUAU main gate billboard directly into our Web Development track."
   },
   {
     id: "banner-b",

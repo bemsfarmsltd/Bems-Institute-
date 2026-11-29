@@ -9,7 +9,7 @@ const STEPS: Step[] = [
     target: '[data-tour="checkout-link"]',
     title: "Start Your Tech Journey 🎒",
     content:
-      "Ready to join the cohort? Tap here to reserve your lab seat! Choose full payment with a 12% discount or 3 easy student installments.",
+      "Ready to start learning? Tap here to enrol! Choose full payment with a 12% discount or 3 easy student instalments.",
     placement: "top",
     skipBeacon: true
   },
