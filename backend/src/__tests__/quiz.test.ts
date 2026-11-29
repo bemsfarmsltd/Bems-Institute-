@@ -106,6 +106,10 @@ describe("papers and attempt rules", () => {
 
   it("validates questions from the editor", () => {
     expect(parseQuestion({ type: "TRUE_FALSE", prompt: "Q", correctOption: 1 })).toMatchObject({ options: ["True", "False"], correctOption: 1, correctOptions: [1] });
+    // What the admin editor sends: both fields, with correctOptions empty for one-answer types.
+    expect(parseQuestion({ type: "TRUE_FALSE", prompt: "Q", options: ["True", "False"], correctOption: 0, correctOptions: [] })).toMatchObject({ correctOption: 0, correctOptions: [0] });
+    expect(parseQuestion({ type: "SINGLE", prompt: "Q", options: ["a", "b", "c"], correctOption: 2, correctOptions: [] })).toMatchObject({ correctOption: 2, correctOptions: [2] });
+    expect(parseQuestion({ type: "MULTIPLE", prompt: "Q", options: ["a", "b", "c"], correctOption: 0, correctOptions: [1, 2] })).toMatchObject({ correctOptions: [1, 2] });
     expect(parseQuestion({ type: "MULTIPLE", prompt: "Q", options: ["a", "b", "c"], correctOptions: [2, 0] })).toMatchObject({ correctOption: 0, correctOptions: [0, 2] });
     expect(parseQuestion({ type: "SHORT_TEXT", prompt: "Q", acceptedAnswers: [" a ", "a", "b"] })).toMatchObject({ options: [], acceptedAnswers: ["a", "b"] });
     const bad: Record<string, unknown>[] = [

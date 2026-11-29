@@ -17,6 +17,14 @@ export default function ReceiptPage() {
 
   const [receipt, setReceipt] = useState<FinanceReceipt | null>(null);
   const [loading, setLoading] = useState(true);
+  // School contact line from Admin → General Settings (no made-up address).
+  const [schoolEmail, setSchoolEmail] = useState("");
+  useEffect(() => {
+    apiFetch("/api/settings/contact")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setSchoolEmail(d?.contact?.email || ""))
+      .catch(() => {});
+  }, []);
   const [statusCode, setStatusCode] = useState<number | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -160,7 +168,7 @@ export default function ReceiptPage() {
                     BEMS Institute of Technology
                   </div>
                   <div className="text-xs text-[#645F80]">
-                    Umuahia, Abia State · admissions@bemsinstitute.ng
+                    Umuahia, Abia State{schoolEmail ? ` · ${schoolEmail}` : ""}
                   </div>
                 </div>
               </div>

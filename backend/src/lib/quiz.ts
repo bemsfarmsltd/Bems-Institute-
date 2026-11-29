@@ -263,7 +263,15 @@ export function parseQuestion(body: Record<string, unknown>): QuestionInput {
   const maxOptions = type === "MULTIPLE" ? 8 : 6;
   if (options.length < 2 || options.length > maxOptions) throw new QuestionInputError(`Give 2 to ${maxOptions} options.`);
   if (new Set(options.map((o) => o.toLowerCase())).size !== options.length) throw new QuestionInputError("Options must all be different.");
-  const rawCorrect = Array.isArray(body.correctOptions) ? body.correctOptions : body.correctOption !== undefined ? [body.correctOption] : [];
+  // MULTIPLE reads correctOptions; SINGLE / TRUE_FALSE read correctOption
+  // (editors send both, with correctOptions empty for one-answer types).
+  const list = Array.isArray(body.correctOptions) ? body.correctOptions : [];
+  const rawCorrect =
+    type === "MULTIPLE"
+      ? list
+      : body.correctOption !== undefined && body.correctOption !== null
+        ? [body.correctOption]
+        : list;
   const correct = [...new Set(rawCorrect.map(Number))].sort((a, b) => a - b);
   if (correct.some((n) => !Number.isInteger(n) || n < 0 || n >= options.length)) throw new QuestionInputError("A correct answer points to an option that doesn't exist.");
   if (type === "MULTIPLE" ? correct.length < 1 : correct.length !== 1) {

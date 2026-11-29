@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api-client";
 import { useLMS } from "@/context/LMSContext";
 import { BEMS_WHATSAPP_NUMBER, buildWhatsAppLink } from "@/lib/whatsapp";
@@ -14,6 +14,20 @@ export function HomeContactSection() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
+  // Public contact details from Admin → General Settings (empty when not set).
+  const [contact, setContact] = useState<{ email: string; address: string }>({ email: "", address: "" });
+  useEffect(() => {
+    let cancelled = false;
+    apiFetch("/api/settings/contact")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!cancelled && d?.contact) setContact({ email: d.contact.email || "", address: d.contact.address || "" });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -68,16 +82,18 @@ export function HomeContactSection() {
                 <div className="w-9 h-9 rounded-xl bg-white border border-[#F1E2F5] flex items-center justify-center text-[#AE54C6] shrink-0">
                   <MapPin className="w-4 h-4" />
                 </div>
-                <span>BEMS Innovation Hub, Umuahia, Abia State · &amp; Live Online</span>
+                <span>{contact.address || "Umuahia, Abia State"} · and online</span>
               </div>
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-white border border-[#F1E2F5] flex items-center justify-center text-[#AE54C6] shrink-0">
-                  <Mail className="w-4 h-4" />
+              {contact.email && (
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-white border border-[#F1E2F5] flex items-center justify-center text-[#AE54C6] shrink-0">
+                    <Mail className="w-4 h-4" />
+                  </div>
+                  <a href={`mailto:${contact.email}`} className="font-semibold hover:underline break-all">
+                    {contact.email}
+                  </a>
                 </div>
-                <a href="mailto:admissions@bemsinstitute.ng" className="font-semibold hover:underline">
-                  admissions@bemsinstitute.ng
-                </a>
-              </div>
+              )}
               <div className="flex items-center gap-3">
                 <div className="w-9 h-9 rounded-xl bg-white border border-[#F1E2F5] flex items-center justify-center text-[#AE54C6] shrink-0">
                   <Phone className="w-4 h-4" />

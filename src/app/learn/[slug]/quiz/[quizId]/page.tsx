@@ -39,22 +39,14 @@ export default function QuizAssessmentPage({
 
   const resolvedQuiz = useMemo(() => {
     const courseId = course?.id || slug;
-    return (
-      quizzes.find(
-        (q) =>
-          q.id === quizId ||
-          q.courseId === quizId ||
-          q.courseId === courseId ||
-          q.id === `quiz-${courseId}`
-      ) ||
-      LMS_QUIZZES.find(
-        (q) =>
-          q.id === quizId ||
-          q.courseId === quizId ||
-          q.courseId === courseId ||
-          q.id === `quiz-${courseId}`
-      )
-    );
+    // The exact quiz first: a course can have several quizzes, and a looser
+    // match (same course) would open the wrong one. Older links that pass a
+    // course id instead of a quiz id still fall back to the course's quiz.
+    const exact = quizzes.find((q) => q.id === quizId) || LMS_QUIZZES.find((q) => q.id === quizId);
+    if (exact) return exact;
+    const loose = (q: { id: string; courseId: string }) =>
+      q.courseId === quizId || q.courseId === courseId || q.id === `quiz-${courseId}`;
+    return quizzes.find(loose) || LMS_QUIZZES.find(loose);
   }, [quizzes, quizId, course, slug]);
 
   const targetQuizId = resolvedQuiz?.id || quizId;
