@@ -321,7 +321,7 @@ export async function getMySpace(user: { id: string; role: string }, now: Date =
 
   const sessions = accessCourseIds.length
     ? await prisma.liveSession.findMany({
-        where: { courseId: { in: accessCourseIds }, scheduledAt: { gte: new Date(now.getTime() - 90 * 60 * 1000) } },
+        where: { courseId: { in: accessCourseIds }, scheduledAt: { gte: new Date(now.getTime() - 90 * 60 * 1000) }, cancelledAt: null },
         orderBy: { scheduledAt: "asc" },
         select: { courseId: true, title: true, scheduledAt: true, meetingUrl: true, type: true }
       })

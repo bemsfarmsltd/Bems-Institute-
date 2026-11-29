@@ -118,7 +118,7 @@ export async function runReminders(now: Date = new Date()): Promise<ReminderTota
 
   // ---- Classes starting within the hour ----
   const sessions = await prisma.liveSession.findMany({
-    where: { scheduledAt: { gt: now, lte: new Date(now.getTime() + CLASS_LEAD_MS) } },
+    where: { scheduledAt: { gt: now, lte: new Date(now.getTime() + CLASS_LEAD_MS) }, cancelledAt: null },
     select: { id: true, title: true, type: true, scheduledAt: true, courseId: true, course: { select: { title: true } } }
   });
   for (const s of sessions) {
@@ -130,15 +130,16 @@ export async function runReminders(now: Date = new Date()): Promise<ReminderTota
       const p = e.user.learningProfile;
       if (p && !p.remindClasses) continue;
       const time = lagosTime(s.scheduledAt);
-      const what = s.type === "WELCOME" ? "Your welcome session" : "Class";
+      const what = s.type === "WELCOME" ? "Your orientation session" : "Live session";
       const sent = await deliver(
         { userId: e.user.id, firstName: firstName(e.user.name), phone: e.user.phone, whatsapp: Boolean(p?.whatsappReminders) },
         "CLASS",
-        s.id,
+        // Keyed by time too, so a session moved to a new time is reminded again.
+        `${s.id}:${s.scheduledAt.toISOString()}`,
         {
           title: `${what} starts at ${time}`,
-          body: `${s.title} (${s.course.title}) starts at ${time}. Join from your dashboard.`,
-          url: "/dashboard",
+          body: `${s.title} (${s.course.title}) starts at ${time}. Join from the live sessions page.`,
+          url: `/live/${s.id}`,
           whatsappVars: [firstName(e.user.name), s.title, time]
         },
         totals
