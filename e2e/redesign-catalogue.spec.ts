@@ -9,6 +9,11 @@ const CATALOGUE_SEARCH = { name: "Search by course title, topic, or tutor" } as 
 // Each lesson row links with the lesson name, e.g. "Watch preview: <title>".
 const PREVIEW_LINK = { name: `Watch preview: ${PREVIEW_TITLE}` } as const;
 
+// With motion on, the site smooth-scrolls, and Playwright's scroll-into-view
+// on a phone can keep chasing a moving target. These tests check behaviour,
+// not animation, so run them the way reduced-motion users see the site.
+test.use({ reducedMotion: "reduce" });
+
 let pageErrors: string[] = [];
 let serverErrors: string[] = [];
 
@@ -86,8 +91,11 @@ test("home search leads through filtered catalogue to the course enrol box", asy
   await expect(page.getByText("E2E Intermediate Analytics")).toBeHidden();
   await expect(page.getByRole("link", { name: COURSE_TITLE, exact: true })).toBeVisible();
 
-  await beginnerFilter.focus();
+  // Level chips work like radio buttons: "All levels" clears the filter.
+  const allLevels = page.getByRole("button", { name: "All levels", exact: true });
+  await allLevels.focus();
   await page.keyboard.press("Enter");
+  await expect(allLevels).toHaveAttribute("aria-pressed", "true");
   await expect(beginnerFilter).toHaveAttribute("aria-pressed", "false");
   await expect(page.getByText("E2E Intermediate Analytics")).toBeVisible();
 
