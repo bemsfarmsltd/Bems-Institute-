@@ -54,19 +54,156 @@ async function main() {
     });
     const course = await prisma.course.upsert({
       where: { slug: "e2e-test-course" },
-      update: { title: "E2E Test Course", status: "ACTIVE", isPublished: true },
+      update: {
+        title: "E2E Test Course",
+        level: "Beginner",
+        duration: "Self-paced",
+        status: "ACTIVE",
+        isPublished: true
+      },
       create: {
         slug: "e2e-test-course",
         title: "E2E Test Course",
         tutor: "E2E Tutor",
         tutorRole: "Tutor",
         tagline: "Seeded only for isolated browser tests.",
+        duration: "Self-paced",
+        level: "Beginner",
         priceFull: 1000,
         priceParts: 1000,
         deposit: 1000,
         finalProject: "E2E test project",
         status: "ACTIVE",
         isPublished: true
+      }
+    });
+
+    const previewModule = await prisma.module.upsert({
+      where: { id: "e2e-test-preview-module" },
+      update: {
+        title: "E2E Preview Module",
+        order: 1,
+        courseId: course.id
+      },
+      create: {
+        id: "e2e-test-preview-module",
+        title: "E2E Preview Module",
+        order: 1,
+        courseId: course.id
+      }
+    });
+
+    await prisma.lesson.upsert({
+      where: { id: "e2e-test-free-preview" },
+      update: {
+        title: "E2E Free Preview Lesson",
+        slug: "e2e-free-preview",
+        description: "A short preview lesson seeded for browser tests.",
+        videoUrl: "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4",
+        duration: "15:00",
+        order: 1,
+        isFreePreview: true,
+        moduleId: previewModule.id
+      },
+      create: {
+        id: "e2e-test-free-preview",
+        title: "E2E Free Preview Lesson",
+        slug: "e2e-free-preview",
+        description: "A short preview lesson seeded for browser tests.",
+        videoUrl: "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4",
+        duration: "15:00",
+        order: 1,
+        isFreePreview: true,
+        moduleId: previewModule.id
+      }
+    });
+
+    await prisma.lesson.upsert({
+      where: { id: "e2e-test-locked-lesson" },
+      update: {
+        title: "E2E Enrolled Lesson",
+        slug: "e2e-enrolled-lesson",
+        description: "A locked lesson used to verify catalogue and lesson access.",
+        videoUrl: "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4",
+        duration: "45:00",
+        order: 2,
+        isFreePreview: false,
+        moduleId: previewModule.id
+      },
+      create: {
+        id: "e2e-test-locked-lesson",
+        title: "E2E Enrolled Lesson",
+        slug: "e2e-enrolled-lesson",
+        description: "A locked lesson used to verify catalogue and lesson access.",
+        videoUrl: "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4",
+        duration: "45:00",
+        order: 2,
+        isFreePreview: false,
+        moduleId: previewModule.id
+      }
+    });
+
+    const longCourse = await prisma.course.upsert({
+      where: { slug: "e2e-intermediate-analytics" },
+      update: {
+        title: "E2E Intermediate Analytics",
+        level: "Intermediate",
+        duration: "Self-paced",
+        status: "ACTIVE",
+        isPublished: true
+      },
+      create: {
+        slug: "e2e-intermediate-analytics",
+        title: "E2E Intermediate Analytics",
+        tutor: "E2E Tutor",
+        tutorRole: "Tutor",
+        tagline: "A long-form course used to test catalogue filters.",
+        duration: "Self-paced",
+        level: "Intermediate",
+        priceFull: 2000,
+        priceParts: 2000,
+        deposit: 2000,
+        finalProject: "E2E analytics test project",
+        status: "ACTIVE",
+        isPublished: true
+      }
+    });
+
+    const longModule = await prisma.module.upsert({
+      where: { id: "e2e-intermediate-module" },
+      update: {
+        title: "E2E Analytics Module",
+        order: 1,
+        courseId: longCourse.id
+      },
+      create: {
+        id: "e2e-intermediate-module",
+        title: "E2E Analytics Module",
+        order: 1,
+        courseId: longCourse.id
+      }
+    });
+
+    await prisma.lesson.upsert({
+      where: { id: "e2e-intermediate-long-lesson" },
+      update: {
+        title: "E2E Long Analytics Lesson",
+        slug: "e2e-long-analytics-lesson",
+        description: "A longer lesson used to exercise the catalogue length filter.",
+        duration: "3:00:00",
+        order: 1,
+        isFreePreview: false,
+        moduleId: longModule.id
+      },
+      create: {
+        id: "e2e-intermediate-long-lesson",
+        title: "E2E Long Analytics Lesson",
+        slug: "e2e-long-analytics-lesson",
+        description: "A longer lesson used to exercise the catalogue length filter.",
+        duration: "3:00:00",
+        order: 1,
+        isFreePreview: false,
+        moduleId: longModule.id
       }
     });
 

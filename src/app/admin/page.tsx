@@ -11,6 +11,7 @@ import QRCode from "qrcode";
 import { UserAvatar } from "@/components/UserAvatar";
 import { CountUp } from "@/components/CountUp";
 import { AuditLogPanel } from "@/components/AuditLogPanel";
+import { AdminCourseEditorModal, type EditableAdminCourse } from "@/components/admin/AdminCourseEditorModal";
 import type { UserRole } from "@/types/lms";
 import {
   Home,
@@ -143,7 +144,7 @@ const BEMS_OPERATIONAL_NOTICES = [
   {
     id: "not-1",
     title: "MOUAU Physical Lab Onboarding",
-    detail: "Cohort 1 physical lab workstation orientation at MOUAU campus hub.",
+    detail: "Physical lab workstation orientation at MOUAU campus hub.",
     time: "Admissions Notice",
     icon: BookOpen,
     badgeBg: "bg-[#FFF2E2]",
@@ -160,8 +161,8 @@ const BEMS_OPERATIONAL_NOTICES = [
   },
   {
     id: "not-3",
-    title: "Virtual Live Cohort Zoom Links",
-    detail: "Calendar invites dispatched to all confirmed virtual students for first live lecture.",
+    title: "Virtual Live Session Links",
+    detail: "Calendar invites dispatched to all confirmed virtual students for upcoming live sessions.",
     time: "Academic Dept",
     icon: Globe,
     badgeBg: "bg-[#F7EDF9]",
@@ -687,6 +688,7 @@ function AdminDashboardContent() {
     }
   };
 
+  const [editingCourse, setEditingCourse] = useState<EditableAdminCourse | null>(null);
   const [editingCohortTargets, setEditingCohortTargets] = useState(false);
   const [cohortForm, setCohortForm] = useState({ estimatedAdViews: "", targetStudents: "", targetRevenue: "" });
   const [savingCohort, setSavingCohort] = useState(false);
@@ -701,7 +703,7 @@ function AdminDashboardContent() {
   const saveCohortTargets = async () => {
     setSavingCohort(true);
     try {
-      const res = await apiFetch("/api/admin/cohort", {
+      const res = await apiFetch("/api/admin/targets", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -712,7 +714,7 @@ function AdminDashboardContent() {
       });
       if (res.ok) {
         await refreshAdminData();
-        setAdminNotice("Cohort targets updated.");
+        setAdminNotice("Targets updated.");
         setEditingCohortTargets(false);
       }
     } finally {
@@ -870,7 +872,6 @@ function AdminDashboardContent() {
   // those weeks in the next group for free, once." Requires the enrollment
   // to be marked DROPPED first and picking which (newer) cohort to rejoin.
   const [secondChanceEnrollmentId, setSecondChanceEnrollmentId] = useState<string | null>(null);
-  const [secondChanceTargetCohort, setSecondChanceTargetCohort] = useState("");
   const [savingSecondChance, setSavingSecondChance] = useState(false);
 
   const toggleDropped = async (enrollmentId: string, name: string, nextStatus: "DROPPED" | "ACTIVE") => {
@@ -888,19 +889,15 @@ function AdminDashboardContent() {
   };
 
   const openSecondChance = (enrollmentId: string) => {
-    const newestOtherCohort = cohorts[0]?.id || "";
-    setSecondChanceTargetCohort(newestOtherCohort);
     setSecondChanceEnrollmentId(enrollmentId);
   };
 
   const confirmSecondChance = async () => {
-    if (!secondChanceEnrollmentId || !secondChanceTargetCohort) return;
+    if (!secondChanceEnrollmentId) return;
     setSavingSecondChance(true);
     try {
       const res = await apiFetch(`/api/admin/enrollments/${secondChanceEnrollmentId}/second-chance`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ targetCohortId: secondChanceTargetCohort })
+        method: "POST"
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
@@ -2149,6 +2146,7 @@ function AdminDashboardContent() {
           <div className="flex items-center gap-3">
             <button
               type="button"
+              aria-label="Open admin navigation"
               onClick={() => setSidebarOpen(true)}
               className="lg:hidden p-2 rounded-lg text-[#24292D] hover:bg-slate-100"
             >
@@ -2232,7 +2230,7 @@ function AdminDashboardContent() {
                       Paid Students
                     </div>
                     <div className="text-[12px] text-[#747579] mt-0.5">
-                      Across active cohort tracks
+                      Across all courses
                     </div>
                   </div>
                   <div className="m-icon w-14 h-14 rounded-full bg-[#AE54C6] text-white flex items-center justify-center shrink-0 shadow-xs">
@@ -3430,7 +3428,7 @@ function AdminDashboardContent() {
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between pt-3 border-t border-slate-100">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
                       <Link
                         href={`/courses/${course.slug}`}
                         className="text-[13px] font-semibold text-[#AE54C6] hover:underline"
@@ -3438,18 +3436,27 @@ function AdminDashboardContent() {
                         View Course Page →
                       </Link>
                       {adminCourses.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            updateCourseStatus(
-                              course.id,
-                              course.status === "ACTIVE" ? "UPCOMING" : "ACTIVE"
-                            )
-                          }
-                          className="px-3 py-1.5 rounded-lg bg-[#F5F7F9] hover:bg-slate-200 text-xs font-bold text-[#24292D] cursor-pointer"
-                        >
-                          Toggle Status
-                        </button>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setEditingCourse(course as EditableAdminCourse)}
+                            className="px-3 py-1.5 rounded-lg bg-[#F7EDF9] hover:bg-[#E5C8ED] text-xs font-bold text-[#AE54C6] cursor-pointer"
+                          >
+                            Edit Course
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateCourseStatus(
+                                course.id,
+                                course.status === "ACTIVE" ? "UPCOMING" : "ACTIVE"
+                              )
+                            }
+                            className="px-3 py-1.5 rounded-lg bg-[#F5F7F9] hover:bg-slate-200 text-xs font-bold text-[#24292D] cursor-pointer"
+                          >
+                            Toggle Status
+                          </button>
+                        </div>
                       )}
                     </div>
                   </div>
@@ -4279,7 +4286,7 @@ function AdminDashboardContent() {
             <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
               <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
                 <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                  <h3 className="text-base font-extrabold text-[#1D2026]">Edit Cohort Targets</h3>
+                  <h3 className="text-base font-extrabold text-[#1D2026]">Edit Targets</h3>
                   <button
                     type="button"
                     onClick={() => setEditingCohortTargets(false)}
@@ -4418,7 +4425,17 @@ function AdminDashboardContent() {
             </div>
           )}
 
-          {/* Second Chance Modal — PRD §4.2's one-time free rejoin. */}
+          {/* Course Editor Modal */}
+          {editingCourse && (
+            <AdminCourseEditorModal
+              course={editingCourse}
+              catalogCourse={courses.find((c) => c.id === editingCourse.id)}
+              onClose={() => setEditingCourse(null)}
+              onSaved={refreshAdminData}
+            />
+          )}
+
+          {/* Second Chance Modal — PRD §4.2's one-time free reopen. */}
           {secondChanceEnrollmentId && (
             <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
               <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
@@ -4433,28 +4450,13 @@ function AdminDashboardContent() {
                   </button>
                 </div>
                 <p className="text-[12px] text-[#747579]">
-                  Rejoins this student into the chosen cohort, waives any remaining balance, and keeps their lesson
+                  Reopens this course for the student, waives any remaining balance, and keeps their lesson
                   progress. This is a lifetime one-time perk — it cannot be used again for this student.
                 </p>
-                <div>
-                  <label className="block text-xs font-bold text-[#645F80] mb-1.5">Rejoin Into Cohort</label>
-                  <select
-                    value={secondChanceTargetCohort}
-                    onChange={(e) => setSecondChanceTargetCohort(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm cursor-pointer"
-                  >
-                    <option value="">Select a cohort…</option>
-                    {cohorts.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
                 <button
                   type="button"
                   onClick={confirmSecondChance}
-                  disabled={savingSecondChance || !secondChanceTargetCohort}
+                  disabled={savingSecondChance}
                   className="w-full py-2.5 rounded-lg bg-[#AE54C6] text-white text-sm font-bold hover:bg-[#A03BBC] disabled:opacity-60 cursor-pointer"
                 >
                   {savingSecondChance ? "Activating…" : "Activate Second Chance"}
@@ -4599,13 +4601,6 @@ function AdminDashboardContent() {
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => setCreatingCohort(true)}
-                      className="px-3 py-1.5 rounded-lg bg-[#AE54C6] text-white text-xs font-semibold hover:bg-[#A03BBC] cursor-pointer"
-                    >
-                      + New Cohort
-                    </button>
-                    <button
-                      type="button"
                       onClick={openEditCohortTargets}
                       className="px-3 py-1.5 rounded-lg border border-slate-200 text-[#475569] text-xs font-semibold hover:bg-slate-50 cursor-pointer"
                     >
@@ -4688,52 +4683,6 @@ function AdminDashboardContent() {
                       </div>
                     )}
                   </div>
-                </div>
-              </div>
-
-              {/* Cohort History — PRD §9 "Plan the next group." New
-                  enrollments always attach to whichever cohort is newest
-                  (createdAt desc), so creating one here is what actually
-                  starts the next intake round. */}
-              <div className="bg-white rounded-xl border border-slate-200/80 shadow-[0_2px_18px_rgba(0,0,0,0.04)] overflow-hidden mb-7">
-                <div className="bg-[#F8F9FA] px-6 py-4 border-b border-slate-200/80">
-                  <h2 className="font-display text-[20px] font-extrabold text-[#1D2026]">Cohorts</h2>
-                </div>
-                <div className="p-6">
-                  {cohortsLoading ? (
-                    <div className="py-6 text-center text-[13.5px] text-[#747579]">Loading cohorts…</div>
-                  ) : (
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left border-collapse min-w-[760px]">
-                        <thead>
-                          <tr className="text-[#8580A3] text-[11px] font-bold uppercase tracking-wider">
-                            <th className="py-2 pr-4">Name</th>
-                            <th className="py-2 pr-4">Dates</th>
-                            <th className="py-2 pr-4">Enrolled</th>
-                            <th className="py-2 pr-4">Target Students</th>
-                            <th className="py-2 pr-4">Target Revenue</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100 text-[13.5px]">
-                          {cohorts.map((c, idx) => (
-                            <tr key={c.id}>
-                              <td className="py-2.5 pr-4 font-bold text-[#1D2026]">
-                                {c.name} {idx === 0 && <span className="text-[10px] text-[#AE54C6]">(current)</span>}
-                              </td>
-                              <td className="py-2.5 pr-4 text-[#475569]">
-                                {new Date(c.startDate).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}
-                                {" – "}
-                                {new Date(c.endDate).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}
-                              </td>
-                              <td className="py-2.5 pr-4 text-[#475569]">{c.enrolledCount}</td>
-                              <td className="py-2.5 pr-4 text-[#475569]">{c.targetStudents}</td>
-                              <td className="py-2.5 pr-4 text-[#475569]">₦{c.targetRevenue.toLocaleString()}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
                 </div>
               </div>
 
@@ -5435,10 +5384,11 @@ function AdminDashboardContent() {
 
                           <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
                             <div className="sm:col-span-6">
-                              <label className="block text-[12.5px] font-bold text-[#1D2026] mb-1.5">
+                              <label htmlFor="staff-invite-email" className="block text-[12.5px] font-bold text-[#1D2026] mb-1.5">
                                 Staff Email
                               </label>
                               <input
+                                id="staff-invite-email"
                                 type="email"
                                 required
                                 value={inviteEmail}
@@ -5448,10 +5398,11 @@ function AdminDashboardContent() {
                               />
                             </div>
                             <div className="sm:col-span-3">
-                              <label className="block text-[12.5px] font-bold text-[#1D2026] mb-1.5">
+                              <label htmlFor="staff-invite-role" className="block text-[12.5px] font-bold text-[#1D2026] mb-1.5">
                                 Role
                               </label>
                               <select
+                                id="staff-invite-role"
                                 value={inviteRole}
                                 onChange={(e) =>
                                   setInviteRole(

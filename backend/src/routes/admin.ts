@@ -45,11 +45,11 @@ router.get("/analytics", async (req, res) => {
     return res.status(403).json({ error: "You don't have access to this." });
   }
 
-  const [roster, courses, cohort, certificatesIssued, scans, homePageViews, signupPageViews, ledger, lessonsCompleted] =
+  const [roster, courses, targets, certificatesIssued, scans, homePageViews, signupPageViews, ledger, lessonsCompleted] =
     await Promise.all([
       computeAdminRoster(),
       prisma.course.findMany({ select: { id: true, title: true, color: true } }),
-      prisma.cohort.findFirst({ orderBy: { createdAt: "desc" } }),
+      getSiteSettings(),
       prisma.certificate.count(),
       prisma.qrScan.groupBy({ by: ["source"], _count: { _all: true } }),
       prisma.pageView.count({ where: { page: "home" } }),
@@ -177,15 +177,15 @@ router.get("/analytics", async (req, res) => {
 
   const summary: AnalyticsSummary = {
     totalStudents,
-    targetStudents: cohort?.targetStudents ?? 0,
+    targetStudents: targets.targetStudents,
     totalRevenue,
-    targetRevenue: cohort?.targetRevenue ?? 0,
+    targetRevenue: targets.targetRevenue,
     completionRate,
     certificatesIssued,
     trackDistribution,
     deliveryDistribution,
     bannerChannelYield,
-    estimatedAdViews: cohort?.estimatedAdViews ?? 0,
+    estimatedAdViews: targets.estimatedAdViews,
     homePageViews,
     signupPageViews,
     outstandingBalance,
@@ -203,17 +203,14 @@ router.get("/analytics", async (req, res) => {
   return res.json(summary);
 });
 
-// Admin-only — these are marketing-funnel targets/estimates (PRD §4.1),
-// not something a non-admin instructor should be adjusting.
-router.patch("/cohort", async (req, res) => {
+// Admin-only: the dashboard's goal-vs-actual targets and the banner-views
+// estimate (PRD §4.1), stored on the settings row now that courses are
+// self-paced. PATCH /cohort is the old name, kept until the admin screen
+// moves to /targets.
+router.patch(["/targets", "/cohort"], async (req, res) => {
   const session = await getSessionUser(req);
   if (!session || !can(session, "courses.manage")) {
     return res.status(403).json({ error: "You don't have access to this." });
-  }
-
-  const cohort = await prisma.cohort.findFirst({ orderBy: { createdAt: "desc" } });
-  if (!cohort) {
-    return res.status(404).json({ error: "No cohort exists yet." });
   }
 
   const body = req.body ?? {};
@@ -224,12 +221,16 @@ router.patch("/cohort", async (req, res) => {
       if (!Number.isFinite(value) || value < 0) {
         return res.status(400).json({ error: `${key} must be a non-negative number.` });
       }
-      fields[key] = value;
+      fields[key] = Math.round(value);
     }
   }
 
-  const updated = await prisma.cohort.update({ where: { id: cohort.id }, data: fields });
-  return res.json({ cohort: updated });
+  await getSiteSettings(); // makes sure the row exists
+  const updated = await prisma.siteSettings.update({ where: { id: "singleton" }, data: fields });
+  const out = { targetStudents: updated.targetStudents, targetRevenue: updated.targetRevenue, estimatedAdViews: updated.estimatedAdViews };
+  await audit({ actor: session, action: "settings.targets_changed", targetType: "settings", summary: "Dashboard targets updated", details: out });
+  // `cohort` mirrors `targets` for the current admin screen.
+  return res.json({ targets: out, cohort: out });
 });
 
 // PRD §9 "Plan the next group" — previously only possible by hand in the
@@ -759,7 +760,7 @@ router.post("/courses", async (req, res) => {
       badge,
       schedule,
       delivery,
-      duration: "3 Months",
+      duration: "Self-paced",
       tagline: title,
       priceFull,
       priceParts,
@@ -800,6 +801,77 @@ router.post("/courses/:id/status", async (req, res) => {
 
   await audit({ actor: session, action: "course.status_changed", targetType: "course", targetId: req.params.id ?? null, summary: `Course ${req.params.id} status set to ${req.body?.status}`, details: { status: req.body?.status ?? null } });
   return res.json({ course: mapAdminCourse(course) });
+});
+
+// Edit a course's catalogue details. Only the fields sent change. A price
+// change applies to new registrations; anyone who has already paid keeps
+// the price they registered at (see payments init).
+const COURSE_TEXT_FIELDS = { title: 120, tagline: 300, badge: 40, tutor: 80, tutorRole: 80, duration: 40, schedule: 120, delivery: 120, finalProject: 500 } as const;
+const COURSE_LEVELS = ["Beginner", "Intermediate", "Advanced"];
+router.patch("/courses/:id", async (req, res) => {
+  const session = await getSessionUser(req);
+  if (!session || !can(session, "courses.manage")) {
+    return res.status(403).json({ error: "You don't have access to this." });
+  }
+  const body = req.body ?? {};
+  const data: Record<string, string | number> = {};
+  for (const [key, max] of Object.entries(COURSE_TEXT_FIELDS)) {
+    if (body[key] === undefined) continue;
+    const value = typeof body[key] === "string" ? body[key].trim() : "";
+    if ((key === "title" || key === "tutor") && !value) return res.status(400).json({ error: `${key} can't be empty.` });
+    if (value.length > max) return res.status(400).json({ error: `${key} must be ${max} characters or fewer.` });
+    data[key] = value;
+  }
+  if (body.level !== undefined) {
+    if (!COURSE_LEVELS.includes(body.level)) return res.status(400).json({ error: `level must be one of ${COURSE_LEVELS.join(", ")}.` });
+    data.level = body.level;
+  }
+  for (const key of ["priceFull", "priceParts", "deposit"] as const) {
+    if (body[key] === undefined) continue;
+    const value = Number(body[key]);
+    if (!Number.isInteger(value) || value < 0) return res.status(400).json({ error: `${key} must be a whole number of naira, 0 or more.` });
+    data[key] = value;
+  }
+  if (Object.keys(data).length === 0) return res.status(400).json({ error: "Nothing to change." });
+
+  const current = await prisma.course.findUnique({ where: { id: req.params.id }, select: { priceFull: true, priceParts: true, deposit: true } });
+  if (!current) return res.status(404).json({ error: "Course not found." });
+  const priceParts = (data.priceParts as number | undefined) ?? current.priceParts;
+  const deposit = (data.deposit as number | undefined) ?? current.deposit;
+  if (deposit > priceParts) return res.status(400).json({ error: "The deposit can't be more than the pay-in-parts price." });
+
+  const course = await prisma.course.update({
+    where: { id: req.params.id },
+    data,
+    include: { modules: { include: { lessons: { select: { id: true } } } }, _count: { select: { enrollments: true } } }
+  });
+  await audit({
+    actor: session, action: "course.updated", targetType: "course", targetId: course.id,
+    summary: `Course details updated: ${course.title} (${Object.keys(data).join(", ")})`,
+    details: { fields: Object.keys(data), ...(data.priceFull !== undefined || data.priceParts !== undefined || data.deposit !== undefined ? { before: current, after: { priceFull: course.priceFull, priceParts: course.priceParts, deposit: course.deposit } } : {}) }
+  });
+  return res.json({ course: mapAdminCourse(course) });
+});
+
+// Mark a lesson as a free preview (anyone can watch it before enrolling)
+// or take that away.
+router.patch("/lessons/:id", async (req, res) => {
+  const session = await getSessionUser(req);
+  if (!session || !can(session, "courses.manage")) {
+    return res.status(403).json({ error: "You don't have access to this." });
+  }
+  if (typeof req.body?.isFreePreview !== "boolean") {
+    return res.status(400).json({ error: "isFreePreview must be true or false." });
+  }
+  const existing = await prisma.lesson.findUnique({ where: { id: req.params.id }, select: { id: true, title: true, module: { select: { course: { select: { title: true } } } } } });
+  if (!existing) return res.status(404).json({ error: "Lesson not found." });
+  const lesson = await prisma.lesson.update({ where: { id: existing.id }, data: { isFreePreview: req.body.isFreePreview }, select: { id: true, title: true, isFreePreview: true } });
+  await audit({
+    actor: session, action: "lesson.preview_changed", targetType: "lesson", targetId: lesson.id,
+    summary: `${existing.module.course.title} · ${lesson.title}: free preview ${lesson.isFreePreview ? "on" : "off"}`,
+    details: { isFreePreview: lesson.isFreePreview }
+  });
+  return res.json({ lesson });
 });
 
 router.post("/enrollments/:id/payment", async (req, res) => {
@@ -1116,11 +1188,10 @@ router.post("/enrollments/:id/second-chance", async (req, res) => {
     return res.status(403).json({ error: "You don't have access to this." });
   }
 
+  // Self-paced: second chance reopens the same course with the balance
+  // waived; there is no cohort to move them into. A targetCohortId sent by
+  // older admin screens is ignored.
   const { id } = req.params;
-  const targetCohortId = typeof req.body?.targetCohortId === "string" ? req.body.targetCohortId : "";
-  if (!targetCohortId) {
-    return res.status(400).json({ error: "targetCohortId is required." });
-  }
 
   const enrollment = await prisma.enrollment.findUnique({
     where: { id },
@@ -1143,11 +1214,6 @@ router.post("/enrollments/:id/second-chance", async (req, res) => {
     return res.status(400).json({ error: "Second chance needs a payment on record for this registration." });
   }
 
-  const targetCohort = await prisma.cohort.findUnique({ where: { id: targetCohortId } });
-  if (!targetCohort) {
-    return res.status(404).json({ error: "Target cohort not found." });
-  }
-
   const waivedAmount = Math.max(enrollment.totalDue - enrollment.amountPaid, 0);
 
   const updated = await prisma.$transaction(async (tx) => {
@@ -1161,7 +1227,6 @@ router.post("/enrollments/:id/second-chance", async (req, res) => {
     return tx.enrollment.update({
       where: { id },
       data: {
-        cohortId: targetCohortId,
         status: "ACTIVE",
         paymentStatus: "PAID_FULL",
         amountPaid: enrollment.totalDue
@@ -1185,7 +1250,7 @@ router.post("/enrollments/:id/second-chance", async (req, res) => {
         amount: waivedAmount,
         status: "SUCCESS",
         channel: WAIVER_CHANNEL,
-        gatewayResponse: `One-time second-chance rejoin into cohort "${targetCohort.name}" — remaining balance waived by ${session?.name ?? "admin"}.`,
+        gatewayResponse: `One-time second chance: course reopened, remaining balance waived by ${session?.name ?? "admin"}.`,
         paidAt: new Date()
       }
     });
@@ -1194,12 +1259,12 @@ router.post("/enrollments/:id/second-chance", async (req, res) => {
   await createNotification({
     userId: enrollment.user.id,
     title: "You're back in! Second chance activated",
-    message: `Welcome back to ${enrollment.course.title} — you've rejoined the "${targetCohort.name}" cohort with your remaining balance waived. Your progress carries over, so pick up right where you left off.`,
+    message: `Welcome back to ${enrollment.course.title}: your course is open again and your remaining balance is waived. Your progress carries over, so pick up right where you left off.`,
     category: "CLASS",
     linkUrl: "/dashboard"
   });
 
-  await audit({ actor: session, action: "enrollment.second_chance", targetType: "enrollment", targetId: req.params.id ?? null, summary: `Second chance used for registration ${req.params.id}`, details: { targetCohortId: typeof req.body?.targetCohortId === "string" ? req.body.targetCohortId : null } });
+  await audit({ actor: session, action: "enrollment.second_chance", targetType: "enrollment", targetId: req.params.id ?? null, summary: `Second chance used for registration ${req.params.id}`, details: { waivedAmount } });
   return res.json({ enrollment: updated, waivedAmount });
 });
 

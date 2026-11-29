@@ -51,6 +51,19 @@ export interface Module {
   lessons: Lesson[];
 }
 
+export type CourseLevel = "Beginner" | "Intermediate" | "Advanced";
+
+export interface CourseStats {
+  lessons: number;
+  previewLessons: number;
+  totalMinutes: number;
+  students: number;
+  rating: {
+    average: number | null;
+    count: number;
+  };
+}
+
 export interface LMSCourse {
   id: string;
   slug: string;
@@ -63,11 +76,13 @@ export interface LMSCourse {
   duration: string;
   delivery: string;
   tagline: string;
+  level?: CourseLevel;
   priceFull: number;
   priceParts: number;
   deposit: number;
   finalProject: string;
   modules: Module[];
+  stats?: CourseStats;
 }
 
 export interface Enrollment {
@@ -337,6 +352,13 @@ export interface MySpaceCourse {
     phase: "BEFORE_START" | "IN_PROGRESS" | "FINISHED";
     daysToStart: number;
     daysToEnd: number;
+  } | null;
+  pace?: {
+    enrolledAt: string;
+    minutesLeft: number;
+    weeklyHours: number | null;
+    weeksLeft: number | null;
+    finishBy: string | null;
   } | null;
   progress: {
     completed: number;

@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { getTrackPhoto } from "@/lib/track-photos";
+import { formatCourseHours } from "@/components/CourseCard";
 import { useLMS } from "@/context/LMSContext";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
@@ -29,9 +30,7 @@ import {
   Star,
   GraduationCap,
   ArrowRight,
-  ShieldCheck,
-  Check,
-  Zap
+  ChevronDown
 } from "lucide-react";
 import { LMS_COURSES } from "@/data/lms-data";
 
@@ -81,10 +80,23 @@ export default function CourseDetailPage({
   const [myCommentDraft, setMyCommentDraft] = useState("");
   const [submittingReview, setSubmittingReview] = useState(false);
   const [reviewMsg, setReviewMsg] = useState<string | null>(null);
+  const [expandedModules, setExpandedModules] = useState<Record<string, boolean>>({});
 
   const course =
     courses.find((c) => c.slug === slug || c.id === slug) ||
     LMS_COURSES.find((c) => c.slug === slug || c.id === slug);
+
+  useEffect(() => {
+    if (!course?.modules?.length) return;
+    setExpandedModules((prev) => {
+      if (Object.keys(prev).length > 0) return prev;
+      return { [course.modules[0].id]: true };
+    });
+  }, [course?.id, course?.modules]);
+
+  const toggleModule = (modId: string) => {
+    setExpandedModules((prev) => ({ ...prev, [modId]: !prev[modId] }));
+  };
 
   useEffect(() => {
     if (!course) return;
@@ -246,10 +258,11 @@ export default function CourseDetailPage({
           </Link>
 
           <div className="flex flex-wrap items-center gap-2 mb-4">
-            <Badge variant="purple">{course.badge}</Badge>
-            <Badge variant="gold">{course.duration}</Badge>
+            <Badge variant="purple">{course.level || "Beginner"}</Badge>
+            <Badge variant="gold">Self-paced</Badge>
             <span className="text-xs text-[#C6BDD3]">
-              {course.modules.length} Modules · {totalLessons} Video Lessons
+              {course.modules.length} Modules · {totalLessons} Lessons ·{" "}
+              {formatCourseHours(course.stats?.totalMinutes, course.duration)}
             </span>
           </div>
 
@@ -337,13 +350,39 @@ export default function CourseDetailPage({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
           
           <div className="lg:col-span-8 space-y-8">
+            {/* What you'll learn */}
+            {course.modules.length > 0 && (
+              <section className="bg-white border border-[#F1E2F5] rounded-2xl p-6 shadow-xs">
+                <h2 className="text-xl font-extrabold text-[#303654] mb-4">
+                  What you&apos;ll learn
+                </h2>
+                <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs sm:text-sm text-[#303654]">
+                  {course.modules.map((mod) => (
+                    <li key={mod.id} className="flex items-start gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-[#10B981] shrink-0 mt-0.5" />
+                      <span>{mod.title}</span>
+                    </li>
+                  ))}
+                  {course.finalProject && (
+                    <li className="flex items-start gap-2 sm:col-span-2">
+                      <Award className="w-4 h-4 text-[#AE54C6] shrink-0 mt-0.5" />
+                      <span>
+                        <strong>Final project:</strong> {course.finalProject}
+                      </span>
+                    </li>
+                  )}
+                </ul>
+              </section>
+            )}
+
             <div>
               <h2 className="text-2xl font-extrabold text-[#303654] mb-2 flex items-center gap-2">
                 <BookOpen className="w-6 h-6 text-[#AE54C6]" />
-                <span>Course Curriculum & Video Lessons</span>
+                <span>Course Curriculum &amp; Free Previews</span>
               </h2>
               <p className="text-sm text-[#645F80]">
-                Structured step-by-step learning modules. Complete all lessons and the final project to unlock your BEMS Verified Certificate.
+                Learn at your own pace. Watch any lesson marked Free preview before enrolling, and
+                complete all lessons plus the final project for your BEMS Verified Certificate.
               </p>
             </div>
 
@@ -356,21 +395,44 @@ export default function CourseDetailPage({
                 </p>
               </div>
             ) : (
-            <div data-reveal-group className="space-y-6">
-              {course.modules.map((mod) => (
+            <div data-reveal-group className="space-y-4">
+              {course.modules.map((mod) => {
+                const isOpen = Boolean(expandedModules[mod.id]);
+                const modPreviews = mod.lessons.filter((l) => l.isFreePreview).length;
+                return (
                 <div 
                   key={mod.id} 
-                  className="m-lift bg-white border border-[#F1E2F5] rounded-2xl overflow-hidden shadow-xs"
+                  className="bg-white border border-[#F1E2F5] rounded-2xl overflow-hidden shadow-xs"
                 >
-                  <div className="bg-[#FAF8FF] px-6 py-4 border-b border-[#F1E2F5] flex items-center justify-between">
-                    <h3 className="font-bold text-[#303654] text-base">
-                      {mod.title}
-                    </h3>
-                    <span className="text-xs font-semibold text-[#AE54C6]">
-                      {mod.lessons.length} Lessons
-                    </span>
-                  </div>
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    onClick={() => toggleModule(mod.id)}
+                    className="w-full bg-[#FAF8FF] hover:bg-[#F4ECFA] px-5 sm:px-6 py-4 border-b border-[#F1E2F5] flex items-center justify-between gap-3 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-[#AE54C6]"
+                  >
+                    <div className="min-w-0">
+                      <h3 className="font-bold text-[#303654] text-sm sm:text-base">
+                        {mod.title}
+                      </h3>
+                      <div className="text-xs text-[#645F80] mt-0.5 flex flex-wrap items-center gap-2">
+                        <span className="font-semibold text-[#AE54C6]">
+                          {mod.lessons.length} {mod.lessons.length === 1 ? "Lesson" : "Lessons"}
+                        </span>
+                        {modPreviews > 0 && !enrolled && (
+                          <span className="text-emerald-700 font-bold">
+                            · {modPreviews} free {modPreviews === 1 ? "preview" : "previews"}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <ChevronDown
+                      className={`w-5 h-5 text-[#645F80] shrink-0 transition-transform ${
+                        isOpen ? "rotate-180" : ""
+                      }`}
+                    />
+                  </button>
 
+                  {isOpen && (
                   <div className="divide-y divide-[#F1E2F5]">
                     {mod.lessons.map((lesson) => {
                       const completed = isLessonCompleted(lesson.id);
@@ -379,9 +441,9 @@ export default function CourseDetailPage({
                       return (
                         <div 
                           key={lesson.id} 
-                          className="px-6 py-4 flex items-center justify-between hover:bg-[#FAF8FF]/60 transition-colors"
+                          className="px-5 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#FAF8FF]/60 transition-colors"
                         >
-                          <div className="flex items-start gap-3.5">
+                          <div className="flex items-start gap-3.5 min-w-0">
                             {completed ? (
                               <CheckCircle2 className="w-5 h-5 text-[#10B981] shrink-0 mt-0.5" />
                             ) : canWatch ? (
@@ -389,15 +451,17 @@ export default function CourseDetailPage({
                             ) : (
                               <Lock className="w-5 h-5 text-[#C6BDD3] shrink-0 mt-0.5" />
                             )}
-                            <div>
-                              <div className="flex items-center gap-2">
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
                                 <span className="font-semibold text-sm text-[#303654]">
                                   {lesson.title}
                                 </span>
                                 {lesson.isFreePreview && !enrolled && (
-                                  <Badge variant="green" className="text-[10px] py-0 px-2">
-                                    Free Preview
-                                  </Badge>
+                                  <Link href={`/learn/${course.slug}/${lesson.id}`} aria-label={`Free preview: ${lesson.title}`}>
+                                    <Badge variant="green" className="text-[10px] py-0 px-2 hover:opacity-90">
+                                      Free preview
+                                    </Badge>
+                                  </Link>
                                 )}
                               </div>
                               <p className="text-xs text-[#645F80] mt-0.5 line-clamp-1">
@@ -406,19 +470,24 @@ export default function CourseDetailPage({
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-4 shrink-0 ml-4">
+                          <div className="flex items-center justify-between sm:justify-end gap-4 shrink-0 pl-8 sm:pl-4">
                             <span className="text-xs text-[#645F80] font-mono">
                               {lesson.duration}
                             </span>
+                            {/* The link carries the lesson name for screen readers; the
+                                inner button is visual only, so it's one Tab stop. */}
                             {canWatch ? (
-                              <Link href={`/learn/${course.slug}/${lesson.id}`}>
-                                <Button size="sm" variant={completed ? "outline" : "primary"} className="text-xs font-bold">
-                                  {completed ? "Review" : "Watch"}
+                              <Link
+                                href={`/learn/${course.slug}/${lesson.id}`}
+                                aria-label={`${completed ? "Review" : lesson.isFreePreview && !enrolled ? "Watch preview" : "Watch"}: ${lesson.title}`}
+                              >
+                                <Button tabIndex={-1} size="sm" variant={completed ? "outline" : "primary"} className="text-xs font-bold">
+                                  {completed ? "Review" : lesson.isFreePreview && !enrolled ? "Watch preview" : "Watch"}
                                 </Button>
                               </Link>
                             ) : (
-                              <Link href={`/learn/${course.slug}/${lesson.id}`}>
-                                <Button size="sm" variant="outline" className="border-amber-200 text-amber-800 hover:bg-amber-50 gap-1 text-xs font-bold">
+                              <Link href={`/learn/${course.slug}/${lesson.id}`} aria-label={`Unlock: ${lesson.title}`}>
+                                <Button tabIndex={-1} size="sm" variant="outline" className="border-amber-200 text-amber-800 hover:bg-amber-50 gap-1 text-xs font-bold">
                                   <Lock className="w-3 h-3 text-amber-600" /> Unlock
                                 </Button>
                               </Link>
@@ -428,10 +497,32 @@ export default function CourseDetailPage({
                       );
                     })}
                   </div>
+                  )}
                 </div>
-              ))}
+                );
+              })}
             </div>
             )}
+
+            {/* Tutor card */}
+            <section className="bg-white border border-[#F1E2F5] rounded-2xl p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-4">
+                <div className="w-12 h-12 rounded-2xl bg-[#F7EDF9] text-[#AE54C6] font-black text-base flex items-center justify-center shrink-0">
+                  {course.tutor.slice(0, 2).toUpperCase()}
+                </div>
+                <div>
+                  <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#AE54C6]">
+                    Course Tutor
+                  </div>
+                  <div className="text-base font-black text-[#303654]">{course.tutor}</div>
+                  <div className="text-xs text-[#645F80]">{course.tutorRole}</div>
+                </div>
+              </div>
+              <div className="text-xs text-[#645F80] bg-[#FAF8FF] border border-[#F1E2F5] rounded-xl px-4 py-2.5">
+                <strong className="text-[#303654]">Optional live sessions:</strong> {course.schedule} ·{" "}
+                {course.delivery}
+              </div>
+            </section>
 
             {course.modules.length > 0 && (
               <div data-reveal className="m-lift bg-[#FFFBEB] border border-[#FDE68A] rounded-2xl p-6 flex items-start gap-4">
@@ -702,7 +793,7 @@ export default function CourseDetailPage({
                   <a href={communityUrl} target="_blank" rel="noopener noreferrer" className="block w-full">
                     <Button variant="whatsapp" className="w-full gap-2" size="sm">
                       <MessageCircle className="w-4 h-4" />
-                      <span>Cohort WhatsApp Group</span>
+                      <span>Course WhatsApp Group</span>
                     </Button>
                   </a>
                   )}
@@ -723,7 +814,7 @@ export default function CourseDetailPage({
                           ? "Virtual, live online"
                           : "Physical, BEMS lab, Umuahia"}
                       </strong>
-                      . Admissions is reviewing your cohort placement.
+                      . Admissions is reviewing your registration.
                     </p>
                     <div className="mt-3 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 leading-relaxed">
                       Admissions confirms registrations within 24 hours. You&apos;ll receive an email as soon as your classroom unlocks.
@@ -767,9 +858,9 @@ export default function CourseDetailPage({
                   <p className="text-xs text-[#645F80] mb-4">Paid in full, one time</p>
 
                   <div className="bg-[#FAF8FF] border border-[#F1E2F5] rounded-xl p-3.5 mb-6 text-xs text-[#303654] space-y-1.5">
-                    <div><strong>Pay in Parts Option:</strong> ₦{course.priceParts.toLocaleString()} total</div>
+                    <div><strong>Pay in 3 Parts:</strong> ₦{course.priceParts.toLocaleString()} total</div>
                     <div className="text-[#AE54C6] font-semibold">
-                      Start today with ₦{course.deposit.toLocaleString()} deposit
+                      ₦{course.deposit.toLocaleString()} deposit today, then 2 parts 30 and 60 days later
                     </div>
                   </div>
 

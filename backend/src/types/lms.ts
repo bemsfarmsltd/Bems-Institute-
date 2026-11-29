@@ -41,7 +41,22 @@ export interface LMSCourse {
   priceParts: number;
   deposit: number;
   finalProject: string;
+  /** "Beginner" | "Intermediate" | "Advanced" (database default "Beginner"). */
+  level?: string;
   modules: Module[];
+  /** Catalogue card figures; only on GET /api/lms/catalog. */
+  stats?: CourseStats;
+}
+
+export interface CourseStats {
+  lessons: number;
+  previewLessons: number;
+  /** Sum of lesson lengths, in minutes. */
+  totalMinutes: number;
+  /** Confirmed students (active or finished). */
+  students: number;
+  /** average is null until the course has a review. */
+  rating: { average: number | null; count: number };
 }
 
 export interface Enrollment {
@@ -176,6 +191,10 @@ export interface AdminCourse {
   deposit: number;
   delivery: string;
   schedule: string;
+  tagline: string;
+  level: string;
+  duration: string;
+  finalProject: string;
   enrolledCount: number;
   status: "ACTIVE" | "UPCOMING" | "ARCHIVED";
   modulesCount: number;

@@ -310,7 +310,7 @@ function SubscriptionsContent() {
       <div className="bg-[#303654] text-white py-14 border-b border-white/10 text-center">
         <div className="max-w-4xl mx-auto px-4 sm:px-6">
           <div className="flex items-center justify-center gap-2 mb-3">
-            <Badge variant="purple">CURRENT COHORT</Badge>
+            <Badge variant="purple">SELF-PACED ENROLMENT</Badge>
             <Badge variant="gold">FLEXIBLE TUITION</Badge>
           </div>
           <h1 className="text-3xl sm:text-5xl font-black tracking-tight mb-4">
@@ -365,7 +365,7 @@ function SubscriptionsContent() {
                 <p className="text-xs sm:text-sm text-[#4A4568] max-w-2xl leading-relaxed">
                   {confirmedEnrollment.bankTransfer
                     ? `Thank you${studentFirstName ? `, ${studentFirstName}` : ""}! Our admissions team is matching your transfer against our bank statement for your ${deliveryLabel || "chosen"} seat. Reviews are completed within 24 hours, and we'll email you as soon as your space unlocks.`
-                    : `Thank you${studentFirstName ? `, ${studentFirstName}` : ""}! Your payment is verified and your receipt is on the way. Admissions will confirm your ${deliveryLabel || "cohort"} place within 24 hours and email you as soon as your space opens.`}
+                    : `Thank you${studentFirstName ? `, ${studentFirstName}` : ""}! Your payment is verified and your receipt is on the way. Admissions will confirm your ${deliveryLabel || "course"} place within 24 hours and email you as soon as your space opens.`}
                 </p>
                 {confirmedEnrollment.paymentReference && (
                   <p className="text-[11.5px] text-[#645F80] flex items-center gap-1.5 pt-1">
@@ -456,7 +456,7 @@ function SubscriptionsContent() {
                   Scanning from a flyer or campus banner?
                 </div>
                 <div className="text-xs text-[#645F80] mt-0.5">
-                  Sign in or create your student profile first so your payment receipt and cohort admissions confirmation attach to your account.
+                  Sign in or create your student profile first so your payment receipt and admissions confirmation attach to your account.
                 </div>
               </div>
             </div>
@@ -644,7 +644,7 @@ function SubscriptionsContent() {
                 <div className="mb-4">
                   <h3 className="text-xl font-black text-[#303654]">Pay in 3 Parts</h3>
                   <p className="text-xs text-[#645F80] mt-1">
-                    No one has to find it all at once — start today, spread the rest across the cohort.
+                    No one has to find it all at once — start today, spread the rest across 2 parts.
                   </p>
                 </div>
 
@@ -664,7 +664,7 @@ function SubscriptionsContent() {
                   {[
                     `Start today with just ₦${selectedCourse.deposit.toLocaleString()} deposit`,
                     "Same full course access and same certificate as paying in full",
-                    "2 more installments across the 3-month cohort"
+                    "2 more instalments, 30 and 60 days later"
                   ].map((feature) => (
                     <div key={feature} className="flex items-start gap-2.5 text-xs text-[#4A4568]">
                       <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0 mt-0.5" />

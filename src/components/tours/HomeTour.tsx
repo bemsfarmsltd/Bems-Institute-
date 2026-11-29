@@ -31,7 +31,7 @@ const STEPS: Step[] = [
     target: '[aria-label="More links"]',
     title: "Your Secret Tech Toolbelt 🧰",
     content:
-      "Hover here anytime for your 24/7 AI Study Buddy, Interactive Code Playground, Student Community, and the Cohort Leaderboard!",
+      "Hover here anytime for your 24/7 AI Study Buddy, Interactive Code Playground, Student Community, and the Leaderboard!",
     placement: "bottom"
   }
 ];

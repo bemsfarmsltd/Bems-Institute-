@@ -2855,7 +2855,7 @@ app.use('/api/v1/transfer', limiter);`);
                   <Calendar className="w-3.5 h-3.5" />
                   <span>AI Academic Architect</span>
                   <span className="text-gray-400">•</span>
-                  <span>BEMS FutureSkills Cohort</span>
+                  <span>BEMS FutureSkills Accelerator</span>
                 </div>
                 <h2 className="text-2xl sm:text-3xl font-extrabold text-[#303654] tracking-tight flex items-center gap-2.5">
                   <Sparkles className="w-6 h-6 text-[#AE54C6]" />

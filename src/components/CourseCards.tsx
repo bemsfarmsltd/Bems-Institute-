@@ -2,19 +2,15 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
-import { Heart, Clock, Table2, ArrowRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { useLMS } from "@/context/LMSContext";
-import { useLocalStorageRecord } from "@/hooks/useLocalStorageRecord";
-import { getCourseVisual } from "@/lib/course-visuals";
-import { getTrackPhoto } from "@/lib/track-photos";
+import { CourseCard } from "@/components/CourseCard";
 
 type CategoryKey = "all" | string;
 
 export function CourseCards() {
   const { courses } = useLMS();
   const [activeCategory, setActiveCategory] = useState<CategoryKey>("all");
-  const [likedIds, toggleLike] = useLocalStorageRecord("bems_course_wishlist");
 
   const categories = [{ key: "all", label: "All Courses" }, ...courses.map((c) => ({ key: c.slug, label: c.title }))];
 
@@ -73,111 +69,9 @@ export function CourseCards() {
           </div>
         ) : (
           <div data-reveal-group className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-20">
-            {filteredCourses.map((course) => {
-              const isLiked = !!likedIds[course.id];
-              const lectureCount = course.modules.reduce((sum, m) => sum + m.lessons.length, 0);
-              const banner = getCourseVisual(course.slug);
-              const photo = getTrackPhoto(course.slug);
-
-              return (
-                <div
-                  key={course.id}
-                  className="m-lift group bg-white rounded-2xl border border-slate-100 shadow-[0_4px_24px_rgba(24,20,61,0.06)] overflow-hidden flex flex-col justify-between"
-                >
-                  <div>
-                    {/* Track Photo Banner */}
-                    <Link
-                      href={`/courses/${course.slug}`}
-                      className={`relative h-48 w-full bg-gradient-to-br ${banner.gradient} flex items-center justify-center overflow-hidden block`}
-                    >
-                      <Image
-                        src={photo.src}
-                        alt={photo.alt}
-                        fill
-                        sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw"
-                        className="object-cover object-center transition-transform duration-500 group-hover:scale-105"
-                      />
-                      <div
-                        aria-hidden="true"
-                        className="absolute inset-0 bg-gradient-to-t from-[#1D2026]/55 via-[#1D2026]/15 to-transparent"
-                      />
-                      <div className="m-icon relative z-10 drop-shadow-md">
-                        {banner.icon}
-                      </div>
-                    </Link>
-
-                    {/* Card Body */}
-                    <div className="p-5 pb-4">
-                      <div className="flex items-center justify-between mb-3">
-                        <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-md bg-[#F7EDF9] text-[#AE54C6]">
-                          {course.badge}
-                        </span>
-
-                        <button
-                          type="button"
-                          onClick={() => toggleLike(course.id)}
-                          aria-label="Save course to wishlist"
-                          className="m-pop text-slate-400 hover:text-[#D6293E] transition-colors cursor-pointer"
-                        >
-                          <Heart
-                            className={`w-4 h-4 ${
-                              isLiked ? "fill-[#D6293E] text-[#D6293E]" : "text-slate-500"
-                            }`}
-                          />
-                        </button>
-                      </div>
-
-                      <Link href={`/courses/${course.slug}`}>
-                        <h3 className="text-[17px] font-bold text-[#24292D] group-hover:text-[#AE54C6] transition-colors leading-snug mb-2 line-clamp-2">
-                          {course.title}
-                        </h3>
-                      </Link>
-
-                      <p className="text-xs text-[#747579] leading-relaxed line-clamp-2 mb-3.5">
-                        {course.tagline}
-                      </p>
-
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-semibold text-[#24292D]">{course.tutor}</span>
-                        <span className="text-[11px] font-bold text-[#AE54C6]">
-                          ₦{course.priceFull.toLocaleString()}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Card Footer */}
-                  <div className="px-5 py-3.5 border-t border-slate-100">
-                    <div className="flex items-center justify-between text-xs text-[#24292D] mb-2.5">
-                      <span className="inline-flex items-center gap-1.5 text-[#747579]">
-                        <Clock className="w-3.5 h-3.5 text-[#AE54C6]" />
-                        {course.duration}
-                      </span>
-                      <span className="inline-flex items-center gap-1.5 text-[#747579]">
-                        <Table2 className="w-3.5 h-3.5 text-[#FD7E14]" />
-                        {lectureCount > 0 ? `${lectureCount} lessons` : "Curriculum in progress"}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between pt-2 border-t border-slate-100/80 text-xs font-bold">
-                      <Link
-                        href={`/courses/${course.slug}`}
-                        className="m-press text-[#747579] hover:text-[#24292D] transition-colors"
-                      >
-                        View Syllabus
-                      </Link>
-                      <Link
-                        href={`/subscriptions?course=${course.slug}`}
-                        className="m-press inline-flex items-center gap-1 text-[#AE54C6] hover:text-[#A03BBC] transition-colors"
-                      >
-                        <span>Enroll Now</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </Link>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
+            {filteredCourses.map((course) => (
+              <CourseCard key={course.id} course={course} />
+            ))}
           </div>
         )}
 
@@ -202,7 +96,7 @@ export function CourseCards() {
                 Become an Instructor!
               </h3>
               <p className="text-sm sm:text-base text-white/90 leading-relaxed">
-                Share your engineering, design, or AI expertise with BEMS cohorts in Umuahia and online—or enroll in our next cohort with flexible 3-part tuition.
+                Share your engineering, design, or AI expertise with BEMS learners in Umuahia and online—or start learning at your own pace with flexible 3-part tuition.
               </p>
             </div>
 

@@ -78,7 +78,7 @@ const TUTOR_DUTIES = [
 const REQUIREMENTS = [
   "Real working experience in the subject (a portfolio, past projects or a current role)",
   "Able to explain things clearly to beginners",
-  "Available for a full 3-month cohort",
+  "Available for 3 months of live support and project marking",
   "For in-person classes, able to be at our Umuahia lab on class days"
 ];
 
@@ -91,12 +91,12 @@ const APPLY_STEPS = [
   {
     step: "2",
     title: "We'll call you",
-    body: "We'll talk through your experience, the curriculum, and how BEMS cohorts run."
+    body: "We'll talk through your experience, the curriculum, and how BEMS courses run."
   },
   {
     step: "3",
     title: "Agree pay and schedule",
-    body: "If it's a fit, we agree pay and class schedule, and you start with the next cohort."
+    body: "If it's a fit, we agree pay and session schedule, and you onboard with our academic team."
   }
 ];
 
@@ -210,7 +210,7 @@ export function EduportBecomeInstructorView() {
                 </p>
                 <p className="text-xs sm:text-sm text-[#C6BDD3] leading-relaxed border-t border-white/10 pt-3">
                   Teach AI &amp; Automation, Web Development or Product Design? We welcome
-                  applications for future cohorts and teaching support too.
+                  applications for future courses and teaching support too.
                 </p>
               </div>
             </div>
@@ -367,7 +367,7 @@ export function EduportBecomeInstructorView() {
               </h2>
               <p className="text-xs sm:text-sm text-[#645F80] mt-1">
                 Fill in your details below and we&apos;ll reach out if your experience fits an
-                upcoming cohort.
+                ongoing courses.
               </p>
             </div>
 

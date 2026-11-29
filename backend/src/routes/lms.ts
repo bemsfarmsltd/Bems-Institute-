@@ -14,11 +14,11 @@ import { computeLeaderboard } from "@/lib/leaderboard";
 import { ensurePlacementSeeking } from "@/lib/job-placements";
 import { sendWhatsAppMessage } from "@/lib/twilio";
 import { checkUsageQuota, recordAttempt, rateLimitMessage } from "@/lib/rate-limit";
-import type { QuizResult } from "@/types/lms";
+import type { QuizResult, CourseStats } from "@/types/lms";
 import type { NotificationCategory } from "@prisma/client";
 import { getBankTransferDetails } from "@/lib/site-settings";
 import { getCommunityUrl } from "@/lib/community";
-import { getMySpace, saveSpaceProfile, ProfileError, syncBadges } from "@/lib/my-space";
+import { getMySpace, saveSpaceProfile, ProfileError, syncBadges, durationMinutes } from "@/lib/my-space";
 import { markBadgesSeen } from "@/lib/badges";
 import { safeLink } from "@/lib/portfolio";
 
@@ -46,17 +46,32 @@ router.get("/catalog", async (req, res) => {
     enrolledCourseIds = new Set(enrollments.filter(hasCourseAccess).map((e) => e.courseId));
   }
 
-  const [courses, quizzes, assignments, certificates] = await Promise.all([
+  const [courses, quizzes, assignments, certificates, studentCounts, ratings] = await Promise.all([
     prisma.course.findMany({ where: { isPublished: true }, include: { modules: { include: { lessons: true } } } }),
     prisma.quiz.findMany({ include: { questions: true } }),
     prisma.assignment.findMany(),
-    prisma.certificate.findMany({ include: { user: { select: { name: true } }, course: { select: { title: true } } } })
+    prisma.certificate.findMany({ include: { user: { select: { name: true } }, course: { select: { title: true } } } }),
+    prisma.enrollment.groupBy({ by: ["courseId"], where: { status: { in: ["ACTIVE", "COMPLETED"] } }, _count: { _all: true } }),
+    prisma.review.groupBy({ by: ["courseId"], _avg: { rating: true }, _count: { _all: true } })
   ]);
 
   const canSeeCourse = (courseId: string) => isStaff || enrolledCourseIds.has(courseId);
+  const studentsBy = new Map(studentCounts.map((r) => [r.courseId, r._count._all]));
+  const ratingBy = new Map(ratings.map((r) => [r.courseId, r]));
+  const stats = (c: (typeof courses)[number]): CourseStats => {
+    const lessons = c.modules.flatMap((m) => m.lessons);
+    const r = ratingBy.get(c.id);
+    return {
+      lessons: lessons.length,
+      previewLessons: lessons.filter((l) => l.isFreePreview).length,
+      totalMinutes: lessons.reduce((sum, l) => sum + durationMinutes(l.duration), 0),
+      students: studentsBy.get(c.id) ?? 0,
+      rating: { average: r?._avg.rating != null ? Math.round(r._avg.rating * 10) / 10 : null, count: r?._count._all ?? 0 }
+    };
+  };
 
   return res.json({
-    courses: courses.map((c) => mapCourse(c, canSeeCourse(c.id))),
+    courses: courses.map((c) => ({ ...mapCourse(c, canSeeCourse(c.id)), stats: stats(c) })),
     quizzes: quizzes.map((q) => mapQuiz(q, canSeeCourse(q.courseId))),
     assignments: assignments.map(mapAssignment),
     certificates: certificates.map(mapCertificate)
@@ -237,7 +252,7 @@ router.post("/enroll", async (req, res) => {
 
   // Already paid something (a card deposit, or a transfer staff recorded):
   // this is a transfer for the balance. Record the new reference for staff
-  // to match, and leave the amounts, plan and cohort alone. Before, this
+  // to match, and leave the amounts and plan alone. Before, this
   // reset amountPaid to 0, wiping the deposit from the record.
   if (existing && existing.amountPaid > 0 && paymentMethod === "bank") {
     await prisma.enrollment.update({ where: { id: existing.id }, data: { paymentReference: bankReference } });
@@ -264,7 +279,6 @@ router.post("/enroll", async (req, res) => {
   }
 
   const totalDue = paymentPlan === "installment" ? course.priceParts : course.priceFull;
-  const activeCohort = await prisma.cohort.findFirst({ orderBy: { createdAt: "desc" } });
 
   // Nothing paid yet. A bank-transfer registration lands PENDING: only an
   // admin can turn it into PAID_FULL/PARTIAL, via the admin-only
@@ -276,8 +290,7 @@ router.post("/enroll", async (req, res) => {
     totalDue,
     amountPaid: 0,
     paymentStatus: "PENDING" as const,
-    ...(paymentMethod === "bank" ? { paymentReference: bankReference } : {}),
-    ...(activeCohort ? { cohortId: activeCohort.id } : {})
+    ...(paymentMethod === "bank" ? { paymentReference: bankReference } : {})
   };
 
   await prisma.enrollment.upsert({
@@ -662,9 +675,9 @@ router.patch("/my-goal", async (req, res) => {
   return res.json({ goalStatement: updated.goalStatement });
 });
 
-// "The class group" this app actually has, short of real per-cohort chat:
-// every classmate's stated goal, for the caller's own cohort+course — the
-// same students they're enrolled alongside, not the whole site.
+// "The class group" this app actually has: the stated goals of students
+// learning the same course (self-paced, so everyone on the course, not a
+// cohort). Only confirmed students are shown, newest first, at most 50.
 router.get("/class-goals", async (req, res) => {
   const session = await getSessionUser(req);
   if (!session) {
@@ -678,7 +691,7 @@ router.get("/class-goals", async (req, res) => {
 
   const myEnrollment = await prisma.enrollment.findUnique({
     where: { userId_courseId: { userId: session.id, courseId } },
-    select: { cohortId: true }
+    select: { id: true }
   });
   if (!myEnrollment) {
     return res.status(404).json({ error: "You're not enrolled in this course." });
@@ -687,11 +700,12 @@ router.get("/class-goals", async (req, res) => {
   const classmates = await prisma.enrollment.findMany({
     where: {
       courseId,
-      cohortId: myEnrollment.cohortId,
-      goalStatement: { not: null }
+      goalStatement: { not: null },
+      OR: [{ userId: session.id }, { status: { in: ["ACTIVE", "COMPLETED"] } }]
     },
     select: { userId: true, goalStatement: true, user: { select: { name: true } } },
-    orderBy: { createdAt: "asc" }
+    orderBy: { createdAt: "desc" },
+    take: 50
   });
 
   return res.json({
@@ -840,7 +854,7 @@ router.get("/notifications", async (req, res) => {
         where: { id: session.id },
         include: {
           enrollments: {
-            include: { course: { select: { title: true, slug: true } }, cohort: { select: { name: true } } },
+            include: { course: { select: { title: true, slug: true } } },
             orderBy: { createdAt: "desc" },
             take: 3
           },
@@ -888,12 +902,11 @@ router.get("/notifications", async (req, res) => {
         }
 
         for (const enr of user.enrollments) {
-          const cohortName = enr.cohort?.name ?? "Active Cohort";
           if (enr.paymentStatus === "PENDING") {
             seedItems.push({
               userId: user.id,
               title: "Pending Tuition Verification",
-              message: `Your enrollment in ${enr.course.title} (${cohortName}) is awaiting payment confirmation.`,
+              message: `Your enrollment in ${enr.course.title} is awaiting payment confirmation.`,
               category: "PAYMENT",
               read: false,
               linkUrl: "/dashboard"
@@ -902,7 +915,7 @@ router.get("/notifications", async (req, res) => {
             seedItems.push({
               userId: user.id,
               title: `Enrolled: ${enr.course.title}`,
-              message: `Welcome to the ${cohortName} cohort! Access your interactive curriculum and labs anytime.`,
+              message: `Welcome to ${enr.course.title}! Learn at your own pace: lessons, quizzes and projects are open any time.`,
               category: "CLASS",
               read: true,
               linkUrl: `/learn/${enr.course.slug}`

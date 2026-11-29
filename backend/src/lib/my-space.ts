@@ -1,5 +1,5 @@
 // "My Space": everything that makes the dashboard about one student — their
-// own goal, tutor, class type, cohort countdown, where they stopped, this
+// own goal, tutor, class type, pace (time left at their weekly hours), where they stopped, this
 // week's study time against their own weekly target, and their latest
 // feedback. One call (GET /api/lms/my-space) so the UI doesn't stitch it
 // together from five endpoints.
@@ -171,17 +171,28 @@ function mapProfile(p: {
   };
 }
 
-function cohortPhase(cohort: { name: string; startDate: Date; endDate: Date } | null, now: Date) {
-  if (!cohort) return null;
-  const days = (d: Date) => Math.max(0, Math.ceil((d.getTime() - now.getTime()) / DAY_MS));
-  const phase = now < cohort.startDate ? "BEFORE_START" : now <= cohort.endDate ? "IN_PROGRESS" : "FINISHED";
+/**
+ * Self-paced progress for one course: lesson time left, and at the hours a
+ * week the student said they can give (welcome setup), roughly how many weeks
+ * until they finish. weeksLeft/finishBy are null when they haven't said, or
+ * there's nothing left. Lesson time only: projects and quizzes come on top.
+ */
+export function coursePace(
+  lessons: { id: string; duration: string }[],
+  doneIds: Set<string>,
+  weeklyHours: number | null | undefined,
+  enrolledAt: Date,
+  now: Date
+) {
+  const minutesLeft = lessons.filter((l) => !doneIds.has(l.id)).reduce((sum, l) => sum + durationMinutes(l.duration), 0);
+  const perWeek = weeklyHours && weeklyHours > 0 ? weeklyHours * 60 : 0;
+  const weeksLeft = perWeek && minutesLeft > 0 ? Math.max(1, Math.ceil(minutesLeft / perWeek)) : null;
   return {
-    name: cohort.name,
-    startDate: cohort.startDate,
-    endDate: cohort.endDate,
-    phase,
-    daysToStart: phase === "BEFORE_START" ? days(cohort.startDate) : 0,
-    daysToEnd: phase === "FINISHED" ? 0 : days(cohort.endDate)
+    enrolledAt,
+    minutesLeft,
+    weeklyHours: weeklyHours ?? null,
+    weeksLeft,
+    finishBy: weeksLeft ? new Date(now.getTime() + weeksLeft * 7 * DAY_MS) : null
   };
 }
 
@@ -275,8 +286,7 @@ export async function getMySpace(user: { id: string; role: string }, now: Date =
       where: { userId: user.id },
       orderBy: { createdAt: "asc" },
       select: {
-        id: true, courseId: true, status: true, paymentStatus: true, deliveryMode: true,
-        cohort: { select: { name: true, startDate: true, endDate: true } },
+        id: true, courseId: true, status: true, paymentStatus: true, deliveryMode: true, createdAt: true,
         course: {
           select: {
             id: true, slug: true, title: true, tutor: true, tutorRole: true, color: true,
@@ -335,7 +345,10 @@ export async function getMySpace(user: { id: string; role: string }, now: Date =
       tutorRole: e.course.tutorRole,
       deliveryMode: e.deliveryMode,
       hasAccess: access,
-      cohort: cohortPhase(e.cohort, now),
+      // Courses are self-paced: no cohort countdown. Kept as null so older
+      // screens that read it show nothing; use `pace` instead.
+      cohort: null,
+      pace: coursePace(lessons, doneIds, profile?.weeklyHours, e.createdAt, now),
       progress: { completed: done, total: lessons.length, percent: lessons.length ? Math.round((done / lessons.length) * 100) : 0 },
       // Only a confirmed student gets lesson links; a pending one sees the
       // course but not where to click yet.

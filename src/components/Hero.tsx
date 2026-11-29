@@ -1,8 +1,9 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { useLMS } from "@/context/LMSContext";
 import { CountUp } from "@/components/CountUp";
 import { getAccentHex, getBannerConfig } from "@/lib/my-space-appearance";
@@ -10,22 +11,30 @@ import {
   CheckCircle2,
   Play,
   Monitor,
-  UserCheck,
-  GraduationCap,
-  BadgeCheck,
+  Users,
+  BookOpen,
   QrCode,
   ArrowRight,
   Calendar,
   ExternalLink,
   Flame,
   MapPin,
-  Video
+  Video,
+  Search
 } from "lucide-react";
 
 // Derived from live catalog data so counts reflect the real curriculum.
 
 export function Hero() {
+  const router = useRouter();
   const { courses, user, mySpace } = useLMS();
+  const [heroSearch, setHeroSearch] = useState("");
+
+  const handleHeroSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = heroSearch.trim();
+    router.push(q ? `/courses?q=${encodeURIComponent(q)}` : "/courses");
+  };
 
   if (user?.role === "STUDENT" && mySpace) {
     const primaryCourse = mySpace.courses[0] ?? null;
@@ -184,38 +193,38 @@ export function Hero() {
     );
   }
 
+  const totalStudents = courses.reduce((sum, c) => sum + (c.stats?.students ?? 0), 0);
+  const totalLessons = courses.reduce(
+    (sum, c) =>
+      sum +
+      (c.stats?.lessons ?? c.modules.reduce((mSum, m) => mSum + m.lessons.length, 0)),
+    0
+  );
+
   const STATS = [
     {
       count: courses.length,
-      format: (n: number) => `${n} Tracks`,
-      label: "Hands-On Tech Courses",
+      format: (n: number) => `${n}`,
+      label: "Self-Paced Tech Courses",
       bg: "bg-[#FEF6E0]",
       iconColor: "text-[#F7C32E]",
       Icon: Monitor
     },
     {
-      count: 4,
+      count: totalLessons,
       format: (n: number) => `${n}`,
-      label: "Expert Tutors & Mentors",
-      bg: "bg-[#E8EEF2]",
-      iconColor: "text-[#1D3B53]",
-      Icon: UserCheck
-    },
-    {
-      count: 80,
-      format: (n: number) => `${n} Seats`,
-      label: "Per Cohort",
+      label: "Video Lessons in Catalogue",
       bg: "bg-[#F6ECF9]",
       iconColor: "text-[#A16EBD]",
-      Icon: GraduationCap
+      Icon: BookOpen
     },
     {
-      count: 2,
-      format: () => "Lab & Live",
-      label: "Physical or Virtual Class",
+      count: totalStudents,
+      format: (n: number) => `${n}`,
+      label: "Confirmed Learners",
       bg: "bg-[#E5F5F7]",
       iconColor: "text-[#17A2B8]",
-      Icon: BadgeCheck
+      Icon: Users
     }
   ];
 
@@ -320,15 +329,56 @@ export function Hero() {
               </span>
             </h1>
 
-            <p className="text-base sm:text-lg text-[#747579] leading-relaxed mb-7 max-w-xl">
-              The <strong className="text-[#24292D] font-semibold">BEMS FutureSkills Accelerator</strong> trains you in hands-on physical labs and live sessions with specialist engineers—building an employer-verified portfolio in 3 months.
+            <p className="text-base sm:text-lg text-[#747579] leading-relaxed mb-6 max-w-xl">
+              The <strong className="text-[#24292D] font-semibold">BEMS FutureSkills Accelerator</strong> lets you learn at your own pace with hands-on projects, tutor feedback, and optional live sessions in Umuahia or online.
             </p>
 
+            {/* Search Bar + Track Pills */}
+            <form
+              onSubmit={handleHeroSearch}
+              role="search"
+              aria-label="Search BEMS courses"
+              className="bg-[#FAF8FF] border border-[#E5C8ED] rounded-xl p-1.5 flex items-center gap-2 max-w-lg mb-4 shadow-2xs"
+            >
+              <Search className="w-4 h-4 text-[#AE54C6] ml-2.5 shrink-0" aria-hidden="true" />
+              <label htmlFor="hero-course-search" className="sr-only">
+                Search courses
+              </label>
+              <input
+                id="hero-course-search"
+                type="search"
+                value={heroSearch}
+                onChange={(e) => setHeroSearch(e.target.value)}
+                placeholder="Search courses (e.g. Web, Design, AI, Cyber)…"
+                className="flex-1 min-w-0 bg-transparent px-2 py-2 text-xs sm:text-sm text-[#24292D] placeholder:text-[#747579] focus:outline-none"
+              />
+              <button
+                type="submit"
+                className="m-press px-4 py-2 rounded-lg bg-[#303654] hover:bg-[#24292D] text-white text-xs font-bold cursor-pointer shrink-0"
+              >
+                Search
+              </button>
+            </form>
+
+            {courses.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 mb-6">
+                {courses.map((c) => (
+                  <Link
+                    key={c.id}
+                    href={`/courses/${c.slug}`}
+                    className="m-press px-3 py-1 rounded-full bg-[#F7EDF9] hover:bg-[#E5C8ED] text-[#303654] text-xs font-bold transition-colors"
+                  >
+                    {c.title}
+                  </Link>
+                ))}
+              </div>
+            )}
+
             {/* 3 Checkmark Trust Items (Eduport Style) */}
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-3 mb-9 text-sm font-medium text-[#24292D]">
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-3 mb-7 text-sm font-medium text-[#24292D]">
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 fill-[#24292D] text-white shrink-0" />
-                <span>Learn with experts</span>
+                <span>Self-paced with free previews</span>
               </div>
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 fill-[#24292D] text-white shrink-0" />
@@ -336,7 +386,7 @@ export function Hero() {
               </div>
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 fill-[#24292D] text-white shrink-0" />
-                <span>Pay in 3 installments</span>
+                <span>Pay in 3 parts</span>
               </div>
             </div>
 
@@ -505,23 +555,25 @@ export function Hero() {
           </div>
         </div>
 
-        {/* Eduport 4 Pastel Stat Counter Cards Row (Image 3) */}
-        <div data-reveal-group className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          {STATS.filter((s) => s.count > 0).map(({ count, format, label, bg, iconColor, Icon }) => (
-            <div
-              key={label}
-              className={`m-lift ${bg} rounded-xl p-6 flex items-center justify-center sm:justify-start gap-5`}
-            >
-              <Icon className={`m-icon w-12 h-12 ${iconColor} shrink-0 stroke-[1.75]`} />
-              <div>
-                <span className="text-2xl font-extrabold text-[#24292D] block leading-tight">
-                  <CountUp value={count} format={format} />
-                </span>
-                <span className="text-xs sm:text-sm font-medium text-[#24292D]/80">{label}</span>
+        {/* Live Stats Counter Cards Row */}
+        {STATS.some((s) => s.count > 0) && (
+          <div data-reveal-group className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+            {STATS.filter((s) => s.count > 0).map(({ count, format, label, bg, iconColor, Icon }) => (
+              <div
+                key={label}
+                className={`m-lift ${bg} rounded-xl p-6 flex items-center justify-center sm:justify-start gap-5`}
+              >
+                <Icon className={`m-icon w-12 h-12 ${iconColor} shrink-0 stroke-[1.75]`} />
+                <div>
+                  <span className="text-2xl font-extrabold text-[#24292D] block leading-tight">
+                    <CountUp value={count} format={format} />
+                  </span>
+                  <span className="text-xs sm:text-sm font-medium text-[#24292D]/80">{label}</span>
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
     </section>
   );
