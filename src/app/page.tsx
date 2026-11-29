@@ -1,9 +1,13 @@
 import { Suspense } from "react";
 import { Navbar } from "@/components/Navbar";
 import { Hero } from "@/components/Hero";
-import { CourseCards } from "@/components/CourseCards";
+import { HomeFeaturesSection } from "@/components/home/HomeFeaturesSection";
+import { HomeTutorsSection } from "@/components/home/HomeTutorsSection";
+import { HomeGalleryCoursesSection } from "@/components/home/HomeGalleryCoursesSection";
+import { HomeStatsSection } from "@/components/home/HomeStatsSection";
 import { HowItWorksSection } from "@/components/HowItWorksSection";
-import { EduportStudentFeedback } from "@/components/EduportStudentFeedback";
+import { HomePricingTableSection } from "@/components/home/HomePricingTableSection";
+import { HomeContactSection } from "@/components/home/HomeContactSection";
 import { Footer } from "@/components/Footer";
 import { AttributionCapture } from "@/components/AttributionCapture";
 import { PageViewTracker } from "@/components/PageViewTracker";
@@ -25,9 +29,13 @@ export default function Home() {
         {/* Signed-in students get their personal panel here (Hero) and nothing else. */}
         <Hero />
         <VisitorOnly>
-          <CourseCards />
+          <HomeFeaturesSection />
+          <HomeTutorsSection />
+          <HomeGalleryCoursesSection />
+          <HomeStatsSection />
           <HowItWorksSection />
-          <EduportStudentFeedback />
+          <HomePricingTableSection />
+          <HomeContactSection />
         </VisitorOnly>
       </main>
       <Footer />

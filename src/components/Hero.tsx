@@ -401,13 +401,13 @@ export function Hero() {
               </Link>
 
               <Link
-                href="#courses"
+                href="/courses"
                 className="m-press inline-flex items-center gap-2.5 sm:gap-3.5 group text-xs sm:text-sm font-bold text-[#24292D] hover:text-[#AE54C6] transition-colors"
               >
                 <span className="m-pop w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-[#AE54C6] text-white flex items-center justify-center ring-4 sm:ring-8 ring-[#AE54C6]/15">
                   <Play className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-white ml-0.5" />
                 </span>
-                <span>Explore Courses</span>
+                <span>Browse courses</span>
               </Link>
 
               {user?.role === "ADMIN" && (
@@ -555,25 +555,6 @@ export function Hero() {
           </div>
         </div>
 
-        {/* Live Stats Counter Cards Row */}
-        {STATS.some((s) => s.count > 0) && (
-          <div data-reveal-group className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-            {STATS.filter((s) => s.count > 0).map(({ count, format, label, bg, iconColor, Icon }) => (
-              <div
-                key={label}
-                className={`m-lift ${bg} rounded-xl p-6 flex items-center justify-center sm:justify-start gap-5`}
-              >
-                <Icon className={`m-icon w-12 h-12 ${iconColor} shrink-0 stroke-[1.75]`} />
-                <div>
-                  <span className="text-2xl font-extrabold text-[#24292D] block leading-tight">
-                    <CountUp value={count} format={format} />
-                  </span>
-                  <span className="text-xs sm:text-sm font-medium text-[#24292D]/80">{label}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
       </div>
     </section>
   );
