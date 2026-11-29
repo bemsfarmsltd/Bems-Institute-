@@ -338,18 +338,34 @@ function StudentDashboardContent() {
     }
     setPrefsMsg({ type: "ok", text: "Preferences saved." });
   };
-  const cohortCountdownText = useMemo(() => {
-    const cohort = primarySpaceCourse?.cohort;
-    if (!cohort) return null;
-    if (cohort.phase === "BEFORE_START") {
-      if (cohort.daysToStart <= 0) return "Class starts today";
-      if (cohort.daysToStart === 1) return "Class starts tomorrow";
-      return `Class starts in ${cohort.daysToStart} days`;
+  const paceInfo = useMemo(() => {
+    const pace = primarySpaceCourse?.pace;
+    if (!pace || !primarySpaceCourse) return null;
+    if (pace.weeksLeft && pace.weeklyHours && pace.finishBy) {
+      const finishStr = new Date(pace.finishBy).toLocaleDateString("en-NG", {
+        timeZone: "Africa/Lagos",
+        day: "numeric",
+        month: "short"
+      });
+      return {
+        text: `${primarySpaceCourse.progress.percent}% done · about ${pace.weeksLeft} ${
+          pace.weeksLeft === 1 ? "week" : "weeks"
+        } left at ${pace.weeklyHours} ${
+          pace.weeklyHours === 1 ? "hour" : "hours"
+        } a week (finish by ${finishStr})`,
+        needsHoursSetup: false
+      };
     }
-    if (cohort.phase === "IN_PROGRESS") {
-      return `${cohort.name} · ${cohort.daysToEnd} ${cohort.daysToEnd === 1 ? "day" : "days"} to graduation`;
+    if (pace.minutesLeft === 0) {
+      return { text: "All lessons done", needsHoursSetup: false };
     }
-    return `${cohort.name} · Completed`;
+    if (pace.weeklyHours == null) {
+      return {
+        text: "Set your weekly hours to see when you'll finish",
+        needsHoursSetup: true
+      };
+    }
+    return null;
   }, [primarySpaceCourse]);
 
   const enrolledCourses = courses.filter((c) => enrolledCourseIds.includes(c.id));
@@ -596,13 +612,23 @@ function StudentDashboardContent() {
                       </>
                     )}
                   </span>
-                  {cohortCountdownText && (
-                    <span
-                      className="px-2.5 py-0.5 rounded-full text-[11px] font-bold text-white"
-                      style={{ backgroundColor: activeAccentHex }}
-                    >
-                      {cohortCountdownText}
-                    </span>
+                  {paceInfo && (
+                    paceInfo.needsHoursSetup ? (
+                      <Link
+                        href="/welcome"
+                        className="px-2.5 py-0.5 rounded-full text-[11px] font-bold text-white hover:opacity-90"
+                        style={{ backgroundColor: activeAccentHex }}
+                      >
+                        {paceInfo.text}
+                      </Link>
+                    ) : (
+                      <span
+                        className="px-2.5 py-0.5 rounded-full text-[11px] font-bold text-white"
+                        style={{ backgroundColor: activeAccentHex }}
+                      >
+                        {paceInfo.text}
+                      </span>
+                    )
                   )}
                 </div>
               ) : (
@@ -889,7 +915,7 @@ function StudentDashboardContent() {
                           Pick your first BEMS track
                         </h2>
                         <p className="text-xs sm:text-sm text-[#645F80]">
-                          Enroll in a hands-on cohort to unlock lessons, live classes, and tutor feedback.
+                          Enrol in a self-paced course to unlock lessons, optional live sessions, and tutor feedback.
                         </p>
                         <Link href="/courses" className="inline-block pt-1">
                           <Button variant="purple" size="sm" className="gap-2">
@@ -906,9 +932,7 @@ function StudentDashboardContent() {
                             : "Physical, BEMS lab, Umuahia"}
                         </h2>
                         <p className="text-xs sm:text-sm text-[#645F80]">
-                          {mySpace.firstName}, your{" "}
-                          {primarySpaceCourse.cohort ? `${primarySpaceCourse.cohort.name} ` : ""}
-                          seat is awaiting admissions confirmation. Reviews are completed within 24 hours, and your space will open as soon as it&apos;s approved.
+                          {mySpace.firstName}, your registration is awaiting admissions confirmation. Reviews are completed within 24 hours, and your space will open as soon as it&apos;s approved.
                         </p>
                       </>
                     ) : primarySpaceCourse.nextLesson ? (
@@ -1271,7 +1295,7 @@ function StudentDashboardContent() {
                               {course?.title || pa.courseId} · ₦{pa.amountPaid.toLocaleString()} Paid
                             </div>
                             <div className="text-xs text-[#645F80] mt-0.5 max-w-xl">
-                              Our admissions team is reviewing your registration and assigning your cohort seat. You will receive an email as soon as your classroom lessons and video content unlock.
+                              Our admissions team is reviewing your registration and confirming your access. You will receive an email as soon as your classroom lessons and video content unlock.
                             </div>
                           </div>
                         </div>
@@ -1439,7 +1463,7 @@ function StudentDashboardContent() {
                 <div className="flex items-center gap-2 pb-3 mb-4 border-b border-[#F7EDF9]">
                   <Target className="w-4 h-4 text-[#AE54C6]" />
                   <h2 className="text-base font-extrabold text-[#303654]">
-                    Class Goal — {myCourse.title}
+                    Others learning this course — {myCourse.title}
                   </h2>
                 </div>
                 <div className="flex flex-col sm:flex-row gap-2 mb-5">
@@ -1457,7 +1481,7 @@ function StudentDashboardContent() {
                 </div>
                 {classGoals.length === 0 ? (
                   <p className="text-xs text-[#645F80]">
-                    No one in your cohort has stated a goal yet — be the first.
+                    No one learning this course has stated a goal yet — be the first.
                   </p>
                 ) : (
                   <ul className="space-y-2.5">
