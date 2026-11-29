@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { Navbar } from "@/components/Navbar";
 import { Hero } from "@/components/Hero";
 import { CourseCards } from "@/components/CourseCards";
-import { EduportTrendingCourses } from "@/components/EduportTrendingCourses";
+import { HowItWorksSection } from "@/components/HowItWorksSection";
 import { EduportStudentFeedback } from "@/components/EduportStudentFeedback";
 import { Footer } from "@/components/Footer";
 import { AttributionCapture } from "@/components/AttributionCapture";
@@ -26,7 +26,7 @@ export default function Home() {
         <Hero />
         <VisitorOnly>
           <CourseCards />
-          <EduportTrendingCourses />
+          <HowItWorksSection />
           <EduportStudentFeedback />
         </VisitorOnly>
       </main>
