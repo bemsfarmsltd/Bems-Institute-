@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import { Navbar } from "@/components/Navbar";
 import { Hero } from "@/components/Hero";
-import { HomeFeaturesSection } from "@/components/home/HomeFeaturesSection";
 import { HomeTutorsSection } from "@/components/home/HomeTutorsSection";
 import { HomeGalleryCoursesSection } from "@/components/home/HomeGalleryCoursesSection";
 import { HomeStatsSection } from "@/components/home/HomeStatsSection";
@@ -30,7 +29,6 @@ export default function Home() {
         {/* Signed-in students get their personal panel here (Hero) and nothing else. */}
         <Hero />
         <VisitorOnly>
-          <HomeFeaturesSection />
           <HomeTutorsSection />
           <HomeGalleryCoursesSection />
           <HomeStatsSection />

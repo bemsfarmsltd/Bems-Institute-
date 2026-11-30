@@ -331,7 +331,7 @@ export function Hero() {
             else goPrev();
           }
         }}
-        className="relative w-full h-[460px] sm:h-[560px] overflow-hidden bg-[#303654] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#AE54C6]"
+        className="relative w-full h-[calc(100svh-80px)] min-h-[520px] max-h-[720px] sm:min-h-[620px] sm:max-h-[900px] overflow-hidden bg-[#303654] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#AE54C6]"
       >
         {slides.map((slide, idx) => {
           const active = idx === currentIdx;

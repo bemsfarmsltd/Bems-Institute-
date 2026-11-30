@@ -161,23 +161,19 @@ test.describe("points and badges", () => {
   });
 });
 
-test("Why learn with BEMS is visible and fits the phone and desktop layouts", async ({
+// The owner removed the "Why learn with BEMS" section; the hero carousel
+// grew to fill the screen below the menu bar instead.
+test("the home hero fills the screen and the old features section is gone", async ({
   page
 }) => {
   const viewport = page.viewportSize();
   expect([375, 1366]).toContain(viewport?.width);
 
   await page.goto("/");
-  const heading = page.getByRole("heading", { name: "Why learn with BEMS", exact: true });
-  await heading.scrollIntoViewIfNeeded();
-  await expect(heading).toBeVisible();
-  for (const feature of [
-    "Self-paced video lessons",
-    "Tutor feedback on real projects",
-    "Optional live sessions",
-    "QR-verified certificate"
-  ]) {
-    await expect(page.getByRole("heading", { name: feature, exact: true })).toBeVisible();
-  }
-  await expectNoHorizontalOverflow(page, "home features should fit the viewport");
+  const carousel = page.getByRole("region", { name: "Featured highlights" });
+  await expect(carousel).toBeVisible();
+  const box = await carousel.boundingBox();
+  expect(box?.height ?? 0).toBeGreaterThanOrEqual(viewport!.width < 800 ? 520 : 620);
+  await expect(page.getByRole("heading", { name: "Why learn with BEMS", exact: true })).toHaveCount(0);
+  await expectNoHorizontalOverflow(page, "home page should fit the viewport");
 });
