@@ -89,8 +89,11 @@ export function Hero() {
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (cancelled || !data || !Array.isArray(data.slides) || data.slides.length === 0) return;
-        setSlides((data.slides as HeroSlideItem[]).slice(0, 6));
-        setCurrentIdx(0);
+        const loaded = (data.slides as HeroSlideItem[]).slice(0, 6);
+        setSlides(loaded);
+        // Keep the visitor's place if they already moved (slow networks):
+        // only pull back if that slide no longer exists.
+        setCurrentIdx((i) => Math.min(i, loaded.length - 1));
       })
       .catch(() => {
         // fallback slides stay active

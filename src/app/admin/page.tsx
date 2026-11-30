@@ -2145,8 +2145,9 @@ function AdminDashboardContent() {
       {/* ==================== MAIN CONTENT AREA ==================== */}
       <div className="flex-1 flex flex-col min-w-0 bg-white">
         {/* Top White Header Bar */}
-        <header className="h-[72px] bg-white border-b border-slate-200/80 px-4 sm:px-8 flex items-center justify-between sticky top-0 z-30">
-          <div className="flex items-center gap-3">
+        <header className="h-[72px] bg-white border-b border-slate-200/80 px-4 sm:px-8 flex items-center justify-between gap-3 sticky top-0 z-30">
+          {/* The search shrinks on phones so the bell and profile picture fit. */}
+          <div className="flex items-center gap-3 min-w-0 flex-1">
             <button
               type="button"
               aria-label="Open admin navigation"
@@ -2156,7 +2157,7 @@ function AdminDashboardContent() {
               <Menu className="w-5 h-5" />
             </button>
 
-            <div className="relative w-56 sm:w-72">
+            <div className="relative w-full min-w-0 max-w-56 sm:max-w-72">
               <input
                 type="text"
                 value={globalSearch}
@@ -2168,7 +2169,7 @@ function AdminDashboardContent() {
             </div>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2 sm:gap-4 shrink-0">
             <button
               type="button"
               onClick={() => switchTab("dashboard")}
