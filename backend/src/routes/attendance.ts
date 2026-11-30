@@ -2,6 +2,9 @@ import { Router } from "express";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser, isStaff, isAdmin, isLearner, hasCourseAccess } from "@/lib/api-auth";
 import { checkAndNotifyMissedClasses, notifyWelcomeSessionNoShow } from "@/lib/attendance";
+import { createNotification } from "@/lib/notifications";
+import { sendPush } from "@/lib/push";
+import { parseSessionFields, SessionInputError } from "@/lib/live-sessions";
 
 const router = Router();
 
@@ -27,35 +30,79 @@ router.get("/sessions", async (req, res) => {
       meetingUrl: s.meetingUrl,
       recordingUrl: s.recordingUrl,
       type: s.type,
+      description: s.description,
+      durationMinutes: s.durationMinutes,
+      location: s.location,
+      visibility: s.visibility,
+      cancelledAt: s.cancelledAt,
+      cancelReason: s.cancelReason,
       markedCount: s._count.attendance
     }))
   });
 });
 
-// PRD §7: "Virtual: live Zoom classes with mandatory recordings uploaded
-// for revision." No Zoom API is wired up to fetch this automatically —
-// staff attach the recording link here after the session.
+/** Tells the course's confirmed students about a change (in-app + push). */
+async function tellStudents(courseId: string, title: string, message: string, sessionId: string) {
+  const enrollments = await prisma.enrollment.findMany({
+    where: { courseId, user: { role: "STUDENT", deactivatedAt: null } },
+    select: { userId: true, status: true, paymentStatus: true }
+  });
+  for (const e of enrollments.filter(hasCourseAccess)) {
+    await createNotification({ userId: e.userId, title, message, category: "CLASS", linkUrl: `/live/${sessionId}` });
+    await sendPush(e.userId, { title, body: message, url: `/live/${sessionId}` }).catch(() => 0);
+  }
+}
+
+function lagosWhen(d: Date): string {
+  return d.toLocaleString("en-GB", { timeZone: "Africa/Lagos", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+}
+
+// Edit a session: any of title, scheduledAt, meetingUrl, recordingUrl,
+// description, durationMinutes, location, visibility. PRD §7's recordings
+// are attached here after the session (no Zoom API fetches them). Moving a
+// session tells the students.
 router.patch("/sessions/:id", async (req, res) => {
   const session = await getSessionUser(req);
   if (!isStaff(session)) {
     return res.status(403).json({ error: "Staff access required." });
   }
-
-  const recordingUrl = typeof req.body?.recordingUrl === "string" ? req.body.recordingUrl.trim() : undefined;
-  if (recordingUrl === undefined) {
-    return res.status(400).json({ error: "recordingUrl is required." });
+  let fields;
+  try {
+    fields = parseSessionFields(req.body ?? {});
+  } catch (err) {
+    if (err instanceof SessionInputError) return res.status(400).json({ error: err.message });
+    throw err;
   }
+  delete fields.type;
+  if (Object.keys(fields).length === 0) return res.status(400).json({ error: "Nothing to change." });
 
-  const existing = await prisma.liveSession.findUnique({ where: { id: req.params.id } });
+  const existing = await prisma.liveSession.findUnique({ where: { id: req.params.id }, include: { course: { select: { title: true } } } });
   if (!existing) {
     return res.status(404).json({ error: "Session not found." });
   }
-
-  const updated = await prisma.liveSession.update({
-    where: { id: req.params.id },
-    data: { recordingUrl: recordingUrl || null }
-  });
+  const updated = await prisma.liveSession.update({ where: { id: existing.id }, data: fields });
+  const moved = fields.scheduledAt && fields.scheduledAt.getTime() !== existing.scheduledAt.getTime();
+  if (moved && !existing.cancelledAt && updated.scheduledAt > new Date()) {
+    await tellStudents(existing.courseId, `Live session moved: ${updated.title}`, `${existing.course.title}: now ${lagosWhen(updated.scheduledAt)} (Lagos time).`, existing.id);
+  }
   return res.json({ session: updated });
+});
+
+// Cancel a session (kept on the schedule as "Cancelled"); students are told.
+router.post("/sessions/:id/cancel", async (req, res) => {
+  const session = await getSessionUser(req);
+  if (!isStaff(session)) {
+    return res.status(403).json({ error: "Staff access required." });
+  }
+  const reason = typeof req.body?.reason === "string" ? req.body.reason.trim().slice(0, 300) : "";
+  const existing = await prisma.liveSession.findUnique({ where: { id: req.params.id }, include: { course: { select: { title: true } } } });
+  if (!existing) return res.status(404).json({ error: "Session not found." });
+  const claimed = await prisma.liveSession.updateMany({ where: { id: existing.id, cancelledAt: null }, data: { cancelledAt: new Date(), cancelReason: reason || null } });
+  if (claimed.count === 0) return res.status(409).json({ error: "This session is already cancelled." });
+  if (existing.scheduledAt > new Date()) {
+    await tellStudents(existing.courseId, `Live session cancelled: ${existing.title}`, `${existing.course.title}, ${lagosWhen(existing.scheduledAt)}.${reason ? ` ${reason}` : ""}`, existing.id);
+  }
+  return res.json({ session: await prisma.liveSession.findUnique({ where: { id: existing.id } }) });
 });
 
 router.post("/sessions", async (req, res) => {
@@ -66,16 +113,20 @@ router.post("/sessions", async (req, res) => {
 
   const body = req.body ?? {};
   const courseId = typeof body.courseId === "string" ? body.courseId : "";
-  const title = typeof body.title === "string" ? body.title.trim() : "";
-  const scheduledAt = typeof body.scheduledAt === "string" ? new Date(body.scheduledAt) : null;
-  const meetingUrl = typeof body.meetingUrl === "string" && body.meetingUrl.trim() ? body.meetingUrl.trim() : null;
-  const type = body.type === "WELCOME" ? "WELCOME" : "CLASS";
-
-  if (!courseId || !title || !scheduledAt || Number.isNaN(scheduledAt.getTime())) {
-    return res.status(400).json({ error: "courseId, title, and a valid scheduledAt are required." });
+  if (!courseId) return res.status(400).json({ error: "courseId, title, and a valid scheduledAt are required." });
+  let fields;
+  try {
+    fields = parseSessionFields(body, ["title", "scheduledAt"]);
+  } catch (err) {
+    if (err instanceof SessionInputError) return res.status(400).json({ error: err.message === "title is required." || err.message === "scheduledAt is required." ? "courseId, title, and a valid scheduledAt are required." : err.message });
+    throw err;
   }
+  const course = await prisma.course.findUnique({ where: { id: courseId }, select: { id: true } });
+  if (!course) return res.status(404).json({ error: "Course not found." });
 
-  const created = await prisma.liveSession.create({ data: { courseId, title, scheduledAt, meetingUrl, type } });
+  const created = await prisma.liveSession.create({
+    data: { ...fields, courseId, title: fields.title!, scheduledAt: fields.scheduledAt!, type: fields.type ?? "CLASS" }
+  });
   return res.json({ session: created });
 });
 
@@ -114,7 +165,7 @@ router.get("/live", async (req, res) => {
   const windowStart = new Date(Date.now() - 2 * 60 * 60 * 1000);
   const sessions = await prisma.liveSession.findMany({
     where: {
-      OR: [{ scheduledAt: { gte: windowStart } }, { recordingUrl: { not: null } }],
+      OR: [{ scheduledAt: { gte: windowStart }, cancelledAt: null }, { recordingUrl: { not: null } }],
       ...(courseIds ? { courseId: { in: courseIds } } : {})
     },
     include: { course: { select: { title: true, tutor: true, tutorRole: true } } },

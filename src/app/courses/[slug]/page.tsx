@@ -16,6 +16,11 @@ import { buildWhatsAppLink, BEMS_WHATSAPP_NUMBER } from "@/lib/whatsapp";
 import { CourseDetailTour } from "@/components/tours/CourseDetailTour";
 import { CourseRoadmap } from "@/components/CourseRoadmap";
 import {
+  formatLagosDateTimeFull,
+  formatLiveLocation
+} from "@/components/live/LiveSessionCard";
+import type { LiveSessionItem } from "@/types/lms";
+import {
   PlayCircle,
   Lock,
   CheckCircle2,
@@ -81,10 +86,32 @@ export default function CourseDetailPage({
   const [submittingReview, setSubmittingReview] = useState(false);
   const [reviewMsg, setReviewMsg] = useState<string | null>(null);
   const [expandedModules, setExpandedModules] = useState<Record<string, boolean>>({});
+  const [upcomingSessions, setUpcomingSessions] = useState<LiveSessionItem[]>([]);
 
   const course =
     courses.find((c) => c.slug === slug || c.id === slug) ||
     LMS_COURSES.find((c) => c.slug === slug || c.id === slug);
+
+  useEffect(() => {
+    if (!course?.id) return;
+    let cancelled = false;
+    apiFetch(`/api/live-sessions?range=upcoming&courseId=${encodeURIComponent(course.id)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data || !Array.isArray(data.sessions)) return;
+        setUpcomingSessions(
+          (data.sessions as LiveSessionItem[])
+            .filter((s) => s.status !== "CANCELLED")
+            .slice(0, 3)
+        );
+      })
+      .catch(() => {
+        // leave empty
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [course?.id]);
 
   useEffect(() => {
     if (!course?.modules?.length) return;
@@ -523,6 +550,40 @@ export default function CourseDetailPage({
                 {course.delivery}
               </div>
             </section>
+
+            {/* Upcoming Live Sessions (hidden when none) */}
+            {upcomingSessions.length > 0 && (
+              <section className="bg-white border border-[#F1E2F5] rounded-2xl p-6 shadow-xs space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-lg font-extrabold text-[#303654]">
+                    Upcoming live sessions
+                  </h3>
+                  <Link href="/live" className="text-xs font-bold text-[#AE54C6] hover:underline">
+                    Full schedule &rarr;
+                  </Link>
+                </div>
+                <div className="divide-y divide-[#F7EDF9]">
+                  {upcomingSessions.map((s) => (
+                    <Link
+                      key={s.id}
+                      href={`/live/${encodeURIComponent(s.id)}`}
+                      className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-[#FAF8FF]/60 rounded-lg px-2 -mx-2 transition-colors"
+                    >
+                      <div className="space-y-0.5">
+                        <div className="text-sm font-bold text-[#303654]">{s.title}</div>
+                        <div className="text-xs text-[#645F80]">
+                          {formatLagosDateTimeFull(s.scheduledAt)} · {s.durationMinutes} mins ·{" "}
+                          {formatLiveLocation(s.location)}
+                        </div>
+                      </div>
+                      <span className="text-xs font-bold text-[#AE54C6] shrink-0">
+                        View session &rarr;
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              </section>
+            )}
 
             {course.modules.length > 0 && (
               <div data-reveal className="m-lift bg-[#FFFBEB] border border-[#FDE68A] rounded-2xl p-6 flex items-start gap-4">

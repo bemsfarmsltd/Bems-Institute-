@@ -323,17 +323,26 @@ model LiveSession {
   // External Zoom/Meet-style join link — this app doesn't host video itself,
   // it links out, same as most real LMS platforms.
   meetingUrl  String?
-  // PRD §4.2: "A welcome session before class starts: a live 'here's why
-  // you'll finish' session." A WELCOME session is scheduled/attended the
-  // same way as a CLASS one; marking a student absent from one triggers an
-  // immediate WhatsApp no-show message (not the "missed 2 in a row" rule
-  // regular classes use), since there's only ever one per cohort.
+  // WELCOME is shown as an "Orientation" session (courses are self-paced):
+  // scheduled and attended like a CLASS, but marking a student absent sends
+  // an immediate WhatsApp no-show message instead of the "missed 2 in a
+  // row" rule regular classes use.
   type        LiveSessionType @default(CLASS)
   // PRD §7 "Virtual: live Zoom classes with mandatory recordings uploaded
   // for revision." No Zoom API is wired up to fetch this automatically —
   // staff paste the recording link here after the session (see
   // PATCH /attendance/sessions/:id), same as meetingUrl.
   recordingUrl String?
+  // Public schedule (routes/live-sessions.ts).
+  description     String?   @db.Text
+  durationMinutes Int       @default(60)
+  // ONLINE | UMUAHIA_LAB | HYBRID
+  location        String    @default("ONLINE")
+  // PUBLIC: listed for everyone (never with the join link); STUDENTS: only
+  // the course's confirmed students and staff see it.
+  visibility      String    @default("PUBLIC")
+  cancelledAt     DateTime?
+  cancelReason    String?
   createdAt   DateTime @default(now())
   attendance  AttendanceRecord[]
 
@@ -1184,4 +1193,23 @@ model Installment {
 
   @@unique([enrollmentId, seq])
   @@index([dueDate])
+}
+
+// Home page hero carousel (routes/hero-slides.ts). Admins edit the words,
+// image, button and order; images live in public/images/hero/ or at an
+// https link. Illustrative images only: never captioned as BEMS students.
+model HeroSlide {
+  id        String   @id @default(cuid())
+  title     String
+  subtitle  String?
+  imageUrl  String
+  imageAlt  String
+  ctaLabel  String?
+  ctaHref   String?
+  order     Int      @default(0)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([active, order])
 }

@@ -7,6 +7,7 @@ import { HomeGalleryCoursesSection } from "@/components/home/HomeGalleryCoursesS
 import { HomeStatsSection } from "@/components/home/HomeStatsSection";
 import { HowItWorksSection } from "@/components/HowItWorksSection";
 import { HomePricingTableSection } from "@/components/home/HomePricingTableSection";
+import { HomeUpcomingLiveSection } from "@/components/home/HomeUpcomingLiveSection";
 import { HomeContactSection } from "@/components/home/HomeContactSection";
 import { Footer } from "@/components/Footer";
 import { AttributionCapture } from "@/components/AttributionCapture";
@@ -34,6 +35,7 @@ export default function Home() {
           <HomeGalleryCoursesSection />
           <HomeStatsSection />
           <HowItWorksSection />
+          <HomeUpcomingLiveSection />
           <HomePricingTableSection />
           <HomeContactSection />
         </VisitorOnly>

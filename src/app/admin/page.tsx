@@ -11,6 +11,7 @@ import QRCode from "qrcode";
 import { UserAvatar } from "@/components/UserAvatar";
 import { CountUp } from "@/components/CountUp";
 import { AuditLogPanel } from "@/components/AuditLogPanel";
+import { AdminHeroSlidesPanel } from "@/components/admin/AdminHeroSlidesPanel";
 import { AdminCourseEditorModal, type EditableAdminCourse } from "@/components/admin/AdminCourseEditorModal";
 import type { UserRole } from "@/types/lms";
 import {
@@ -67,6 +68,7 @@ import {
   ExternalLink,
   MessageCircle,
   History,
+  Image as ImageIcon,
 } from "lucide-react";
 
 interface EduportStudentCard {
@@ -449,6 +451,7 @@ function AdminDashboardContent() {
     | "staff"
     | "course-tutors"
     | "tutor-applications"
+    | "hero-slides"
     | "audit"
     | "security"
     | "notification"
@@ -2142,8 +2145,9 @@ function AdminDashboardContent() {
       {/* ==================== MAIN CONTENT AREA ==================== */}
       <div className="flex-1 flex flex-col min-w-0 bg-white">
         {/* Top White Header Bar */}
-        <header className="h-[72px] bg-white border-b border-slate-200/80 px-4 sm:px-8 flex items-center justify-between sticky top-0 z-30">
-          <div className="flex items-center gap-3">
+        <header className="h-[72px] bg-white border-b border-slate-200/80 px-4 sm:px-8 flex items-center justify-between gap-3 sticky top-0 z-30">
+          {/* The search shrinks on phones so the bell and profile picture fit. */}
+          <div className="flex items-center gap-3 min-w-0 flex-1">
             <button
               type="button"
               aria-label="Open admin navigation"
@@ -2153,7 +2157,7 @@ function AdminDashboardContent() {
               <Menu className="w-5 h-5" />
             </button>
 
-            <div className="relative w-56 sm:w-72">
+            <div className="relative w-full min-w-0 max-w-56 sm:max-w-72">
               <input
                 type="text"
                 value={globalSearch}
@@ -2165,7 +2169,7 @@ function AdminDashboardContent() {
             </div>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2 sm:gap-4 shrink-0">
             <button
               type="button"
               onClick={() => switchTab("dashboard")}
@@ -4876,6 +4880,7 @@ function AdminDashboardContent() {
                     { id: "staff", label: "Staff & Access", icon: Users },
                     { id: "course-tutors", label: "Course tutors", icon: GraduationCap },
                     { id: "tutor-applications", label: "Tutor applications", icon: ClipboardList },
+                    { id: "hero-slides", label: "Home page slides", icon: ImageIcon },
                     { id: "audit", label: "Audit log", icon: History },
                     { id: "security", label: "Security", icon: Shield },
                     { id: "notification", label: "Notification Settings", icon: Bell },
@@ -4895,6 +4900,7 @@ function AdminDashboardContent() {
                               | "staff"
                               | "course-tutors"
                               | "tutor-applications"
+                              | "hero-slides"
                               | "audit"
                               | "security"
                               | "notification"
@@ -4916,7 +4922,7 @@ function AdminDashboardContent() {
                 </div>
 
                 {/* Right Settings Content Column */}
-                <div className="lg:col-span-9">
+                <div className="lg:col-span-9 min-w-0">
                   {settingsSubTab === "general" && (
                     /* Sub-Tab 1: General Settings + Read-Only Integrations */
                     <div className="space-y-6">
@@ -6083,6 +6089,8 @@ function AdminDashboardContent() {
                       </div>
                     </div>
                   )}
+
+                  {settingsSubTab === "hero-slides" && <AdminHeroSlidesPanel />}
 
                   {settingsSubTab === "audit" && <AuditLogPanel />}
 

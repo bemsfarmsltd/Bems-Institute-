@@ -238,6 +238,51 @@ export interface QuizSubmitResult {
   review: QuizReviewItem[];
 }
 
+export type LiveSessionLocation = "ONLINE" | "UMUAHIA_LAB" | "HYBRID";
+export type LiveSessionVisibility = "PUBLIC" | "STUDENTS";
+export type LiveSessionStatus =
+  | "UPCOMING"
+  | "STARTING_SOON"
+  | "LIVE_NOW"
+  | "PAST"
+  | "CANCELLED";
+
+export interface LiveSessionItem {
+  id: string;
+  course: {
+    id: string;
+    title: string;
+    slug: string;
+    tutor: string;
+  };
+  title: string;
+  description: string | null;
+  type: "CLASS" | "ORIENTATION";
+  scheduledAt: string;
+  endsAt: string;
+  durationMinutes: number;
+  location: LiveSessionLocation;
+  visibility: LiveSessionVisibility;
+  status: LiveSessionStatus;
+  cancelReason: string | null;
+  hasAccess: boolean;
+  joinUrl: string | null;
+  recordingUrl: string | null;
+  hasRecording: boolean;
+}
+
+export interface HeroSlideItem {
+  id: string;
+  title: string;
+  subtitle: string | null;
+  imageUrl: string;
+  imageAlt: string;
+  ctaLabel: string | null;
+  ctaHref: string | null;
+  order: number;
+  active: boolean;
+}
+
 export interface QuizResult {
   quizId: string;
   userId: string;

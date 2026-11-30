@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useLMS } from "@/context/LMSContext";
 import { Navbar } from "@/components/Navbar";
@@ -9,15 +9,37 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { RequireRole } from "@/components/RequireRole";
 import { apiFetch } from "@/lib/api-client";
-import { ArrowLeft, CalendarPlus, CheckCircle2, UserCheck, UserX } from "lucide-react";
+import {
+  formatLagosDateTimeFull,
+  formatLiveLocation
+} from "@/components/live/LiveSessionCard";
+import type { LiveSessionLocation, LiveSessionVisibility } from "@/types/lms";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Ban,
+  CalendarPlus,
+  CheckCircle2,
+  Pencil,
+  UserCheck,
+  UserX,
+  X
+} from "lucide-react";
 
 interface LiveSessionRow {
   id: string;
   title: string;
+  description?: string | null;
   scheduledAt: string;
+  durationMinutes?: number;
+  location?: LiveSessionLocation;
+  visibility?: LiveSessionVisibility;
+  meetingUrl?: string | null;
+  recordingUrl: string | null;
+  cancelledAt?: string | null;
+  cancelReason?: string | null;
   courseId: string;
   type: "CLASS" | "WELCOME";
-  recordingUrl: string | null;
 }
 
 interface RosterEntry {
@@ -25,6 +47,15 @@ interface RosterEntry {
   name: string;
   email: string;
   present: boolean | null;
+}
+
+function toDatetimeLocalValue(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(
+    d.getHours()
+  )}:${pad(d.getMinutes())}`;
 }
 
 function InstructorAttendanceContent() {
@@ -36,12 +67,33 @@ function InstructorAttendanceContent() {
   const [roster, setRoster] = useState<RosterEntry[]>([]);
   const [marks, setMarks] = useState<Record<string, boolean>>({});
 
+  // Create form state
   const [newTitle, setNewTitle] = useState("");
   const [newScheduledAt, setNewScheduledAt] = useState("");
+  const [newDurationMinutes, setNewDurationMinutes] = useState("60");
+  const [newLocation, setNewLocation] = useState<LiveSessionLocation>("ONLINE");
+  const [newVisibility, setNewVisibility] = useState<LiveSessionVisibility>("PUBLIC");
+  const [newDescription, setNewDescription] = useState("");
   const [newMeetingUrl, setNewMeetingUrl] = useState("");
   const [newType, setNewType] = useState<"CLASS" | "WELCOME">("CLASS");
-  const [recordingDrafts, setRecordingDrafts] = useState<Record<string, string>>({});
-  const [savingRecordingId, setSavingRecordingId] = useState<string | null>(null);
+
+  // Edit modal state
+  const [editingSession, setEditingSession] = useState<LiveSessionRow | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editScheduledAt, setEditScheduledAt] = useState("");
+  const [editDurationMinutes, setEditDurationMinutes] = useState("60");
+  const [editLocation, setEditLocation] = useState<LiveSessionLocation>("ONLINE");
+  const [editVisibility, setEditVisibility] = useState<LiveSessionVisibility>("PUBLIC");
+  const [editDescription, setEditDescription] = useState("");
+  const [editMeetingUrl, setEditMeetingUrl] = useState("");
+  const [editRecordingUrl, setEditRecordingUrl] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  // Cancel modal state
+  const [cancellingSession, setCancellingSession] = useState<LiveSessionRow | null>(null);
+  const [cancelReason, setCancelReason] = useState("");
+  const [savingCancel, setSavingCancel] = useState(false);
+
   const [creating, setCreating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -53,28 +105,20 @@ function InstructorAttendanceContent() {
     }
   }, [adminCourses, courseId]);
 
-  const loadSessions = async (cid: string) => {
+  const loadSessions = useCallback(async (cid: string) => {
     if (!cid) return;
-    const res = await apiFetch(`/api/attendance/sessions?courseId=${cid}`);
+    const res = await apiFetch(`/api/attendance/sessions?courseId=${encodeURIComponent(cid)}`);
     if (res.ok) {
       const data = await res.json();
-      const rows: LiveSessionRow[] = data.sessions || [];
-      setSessions(rows);
-      setRecordingDrafts((prev) => {
-        const next = { ...prev };
-        for (const s of rows) {
-          if (next[s.id] === undefined) next[s.id] = s.recordingUrl || "";
-        }
-        return next;
-      });
+      setSessions(Array.isArray(data.sessions) ? data.sessions : []);
     }
-  };
+  }, []);
 
   useEffect(() => {
     setSelectedSessionId("");
     setRoster([]);
-    loadSessions(courseId);
-  }, [courseId]);
+    void loadSessions(courseId);
+  }, [courseId, loadSessions]);
 
   const loadRoster = async (sessionId: string) => {
     if (!sessionId) return;
@@ -91,54 +135,130 @@ function InstructorAttendanceContent() {
   };
 
   useEffect(() => {
-    if (selectedSessionId) loadRoster(selectedSessionId);
+    if (selectedSessionId) void loadRoster(selectedSessionId);
   }, [selectedSessionId]);
 
   const handleCreateSession = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setNotice(null);
     if (!courseId || !newTitle.trim() || !newScheduledAt) {
       setError("Fill in a title and date/time for the session.");
       return;
     }
     setCreating(true);
-    const res = await apiFetch("/api/attendance/sessions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        courseId,
-        title: newTitle,
-        scheduledAt: new Date(newScheduledAt).toISOString(),
-        meetingUrl: newMeetingUrl.trim() || undefined,
-        type: newType
-      })
-    });
-    setCreating(false);
-    if (!res.ok) {
-      setError((await res.json()).error || "Could not create session.");
-      return;
+    try {
+      const res = await apiFetch("/api/attendance/sessions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          courseId,
+          title: newTitle.trim(),
+          scheduledAt: new Date(newScheduledAt).toISOString(),
+          durationMinutes: Number(newDurationMinutes) || 60,
+          location: newLocation,
+          visibility: newVisibility,
+          description: newDescription.trim() || undefined,
+          meetingUrl: newMeetingUrl.trim() || undefined,
+          type: newType
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data?.error || "Could not create session.");
+        return;
+      }
+      setNewTitle("");
+      setNewScheduledAt("");
+      setNewDurationMinutes("60");
+      setNewLocation("ONLINE");
+      setNewVisibility("PUBLIC");
+      setNewDescription("");
+      setNewMeetingUrl("");
+      setNewType("CLASS");
+      setNotice("Live session created.");
+      await loadSessions(courseId);
+    } finally {
+      setCreating(false);
     }
-    setNewTitle("");
-    setNewScheduledAt("");
-    setNewMeetingUrl("");
-    setNewType("CLASS");
-    await loadSessions(courseId);
   };
 
-  const handleSaveRecording = async (sessionId: string) => {
-    setSavingRecordingId(sessionId);
+  const openEditModal = (s: LiveSessionRow) => {
+    setError(null);
+    setEditingSession(s);
+    setEditTitle(s.title);
+    setEditScheduledAt(toDatetimeLocalValue(s.scheduledAt));
+    setEditDurationMinutes(String(s.durationMinutes ?? 60));
+    setEditLocation(s.location ?? "ONLINE");
+    setEditVisibility(s.visibility ?? "PUBLIC");
+    setEditDescription(s.description ?? "");
+    setEditMeetingUrl(s.meetingUrl ?? "");
+    setEditRecordingUrl(s.recordingUrl ?? "");
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingSession) return;
+    setSavingEdit(true);
+    setError(null);
+    setNotice(null);
     try {
-      const res = await apiFetch(`/api/attendance/sessions/${sessionId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ recordingUrl: recordingDrafts[sessionId] ?? "" })
-      });
-      if (res.ok) {
-        setNotice("Recording link saved.");
-        await loadSessions(courseId);
+      const res = await apiFetch(
+        `/api/attendance/sessions/${encodeURIComponent(editingSession.id)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: editTitle.trim(),
+            scheduledAt: editScheduledAt ? new Date(editScheduledAt).toISOString() : undefined,
+            durationMinutes: Number(editDurationMinutes) || 60,
+            location: editLocation,
+            visibility: editVisibility,
+            description: editDescription.trim(),
+            meetingUrl: editMeetingUrl.trim(),
+            recordingUrl: editRecordingUrl.trim()
+          })
+        }
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data?.error || "Could not update session.");
+        return;
       }
+      setEditingSession(null);
+      setNotice("Live session updated.");
+      await loadSessions(courseId);
     } finally {
-      setSavingRecordingId(null);
+      setSavingEdit(false);
+    }
+  };
+
+  const handleConfirmCancel = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!cancellingSession) return;
+    setSavingCancel(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await apiFetch(
+        `/api/attendance/sessions/${encodeURIComponent(cancellingSession.id)}/cancel`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ reason: cancelReason.trim() || undefined })
+        }
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data?.error || "Could not cancel session.");
+        return;
+      }
+      setCancellingSession(null);
+      setCancelReason("");
+      setNotice("Session cancelled and students notified.");
+      await loadSessions(courseId);
+    } finally {
+      setSavingCancel(false);
     }
   };
 
@@ -155,7 +275,7 @@ function InstructorAttendanceContent() {
     });
     setSaving(false);
     if (!res.ok) {
-      setError((await res.json()).error || "Could not save attendance.");
+      setError((await res.json().catch(() => ({}))).error || "Could not save attendance.");
       return;
     }
     setNotice("Attendance saved. Students who missed two sessions in a row are automatically notified.");
@@ -171,18 +291,21 @@ function InstructorAttendanceContent() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2 mb-2">
-              <Badge variant="purple">LIVE CLASSES</Badge>
+              <Badge variant="purple">LIVE SESSIONS</Badge>
               <Badge variant="gold">FACULTY PORTAL</Badge>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-black">Attendance Tracking</h1>
+            <h1 className="text-2xl sm:text-3xl font-black">Live Sessions &amp; Attendance</h1>
             <p className="text-xs sm:text-sm text-[#C6BDD3]">
-              Create live sessions and mark who showed up. Students who miss two sessions in a row are
-              automatically flagged with an in-app check-in reminder.
+              Schedule optional live sessions, update links or recordings, and mark attendance.
             </p>
           </div>
 
           <Link href="/instructor">
-            <Button variant="outline" size="sm" className="bg-white text-[#303654] hover:text-[#AE54C6] hover:bg-[#FAF8FF] hover:border-[#AE54C6] font-bold text-xs shadow-xs">
+            <Button
+              variant="outline"
+              size="sm"
+              className="bg-white text-[#303654] hover:text-[#AE54C6] hover:bg-[#FAF8FF] hover:border-[#AE54C6] font-bold text-xs shadow-xs"
+            >
               <ArrowLeft className="w-4 h-4 mr-1.5 text-[#AE54C6]" /> Back to Instructor Studio
             </Button>
           </Link>
@@ -197,52 +320,151 @@ function InstructorAttendanceContent() {
           </div>
         )}
 
+        {error && (
+          <div className="rounded-2xl border border-rose-200 bg-rose-50 px-5 py-3.5 text-xs font-bold text-rose-700 flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+            {error}
+          </div>
+        )}
+
         <div>
-          <label className="block text-xs font-bold text-[#303654] uppercase tracking-wider mb-1.5">Course</label>
+          <label htmlFor="att-course" className="block text-xs font-bold text-[#303654] uppercase tracking-wider mb-1.5">
+            Course
+          </label>
           <select
+            id="att-course"
             value={courseId}
             onChange={(e) => setCourseId(e.target.value)}
-            className="w-full sm:w-96 px-4 py-2.5 rounded-xl border border-[#F1E2F5] text-sm font-semibold text-[#303654] focus:outline-none focus:border-[#AE54C6]"
+            className="w-full sm:w-96 px-4 py-2.5 rounded-xl border border-[#F1E2F5] bg-white text-sm font-semibold text-[#303654] focus:outline-none focus:border-[#AE54C6]"
           >
             {adminCourses.map((c) => (
-              <option key={c.id} value={c.id}>{c.title}</option>
+              <option key={c.id} value={c.id}>
+                {c.title}
+              </option>
             ))}
           </select>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* Left: sessions list + create form */}
+          {/* Left: create form + sessions list */}
           <div className="lg:col-span-5 space-y-4">
             <form onSubmit={handleCreateSession} className="bg-white border border-[#F1E2F5] rounded-2xl p-5 space-y-3">
-              <h3 className="font-extrabold text-[#303654] text-sm flex items-center gap-1.5">
+              <h2 className="font-extrabold text-[#303654] text-sm flex items-center gap-1.5">
                 <CalendarPlus className="w-4 h-4 text-[#AE54C6]" /> New Live Session
-              </h3>
-              <input
-                type="text"
-                value={newTitle}
-                onChange={(e) => setNewTitle(e.target.value)}
-                placeholder="e.g. Week 4 — Live Q&A"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-[#F1E2F5] text-xs focus:outline-none focus:border-[#AE54C6]"
-              />
-              <input
-                type="datetime-local"
-                value={newScheduledAt}
-                onChange={(e) => setNewScheduledAt(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-[#F1E2F5] text-xs focus:outline-none focus:border-[#AE54C6]"
-              />
-              <input
-                type="url"
-                value={newMeetingUrl}
-                onChange={(e) => setNewMeetingUrl(e.target.value)}
-                placeholder="Meeting link (Zoom/Meet) — optional"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-[#F1E2F5] text-xs focus:outline-none focus:border-[#AE54C6]"
-              />
+              </h2>
+
               <div>
-                <label className="block text-[11px] font-bold text-[#645F80] mb-1">Session Type</label>
+                <label htmlFor="new-title" className="block text-[11px] font-bold text-[#645F80] mb-1">
+                  Title
+                </label>
+                <input
+                  id="new-title"
+                  type="text"
+                  value={newTitle}
+                  onChange={(e) => setNewTitle(e.target.value)}
+                  placeholder="e.g. Week 4 — Live Q&A"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#F1E2F5] text-xs focus:outline-none focus:border-[#AE54C6]"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="new-when" className="block text-[11px] font-bold text-[#645F80] mb-1">
+                    Date &amp; time
+                  </label>
+                  <input
+                    id="new-when"
+                    type="datetime-local"
+                    value={newScheduledAt}
+                    onChange={(e) => setNewScheduledAt(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-xl border border-[#F1E2F5] text-xs focus:outline-none focus:border-[#AE54C6]"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="new-duration" className="block text-[11px] font-bold text-[#645F80] mb-1">
+                    Length (minutes)
+                  </label>
+                  <input
+                    id="new-duration"
+                    type="number"
+                    min="15"
+                    max="480"
+                    value={newDurationMinutes}
+                    onChange={(e) => setNewDurationMinutes(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-xl border border-[#F1E2F5] text-xs focus:outline-none focus:border-[#AE54C6]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="new-location" className="block text-[11px] font-bold text-[#645F80] mb-1">
+                    Place
+                  </label>
+                  <select
+                    id="new-location"
+                    value={newLocation}
+                    onChange={(e) => setNewLocation(e.target.value as LiveSessionLocation)}
+                    className="w-full px-3 py-2.5 rounded-xl border border-[#F1E2F5] text-xs bg-white focus:outline-none focus:border-[#AE54C6]"
+                  >
+                    <option value="ONLINE">Online</option>
+                    <option value="UMUAHIA_LAB">BEMS lab, Umuahia</option>
+                    <option value="HYBRID">Both (Online &amp; Lab)</option>
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="new-visibility" className="block text-[11px] font-bold text-[#645F80] mb-1">
+                    Who can see it
+                  </label>
+                  <select
+                    id="new-visibility"
+                    value={newVisibility}
+                    onChange={(e) => setNewVisibility(e.target.value as LiveSessionVisibility)}
+                    className="w-full px-3 py-2.5 rounded-xl border border-[#F1E2F5] text-xs bg-white focus:outline-none focus:border-[#AE54C6]"
+                  >
+                    <option value="PUBLIC">Public schedule</option>
+                    <option value="STUDENTS">Course students only</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="new-meeting" className="block text-[11px] font-bold text-[#645F80] mb-1">
+                  Meeting link (https://) — optional
+                </label>
+                <input
+                  id="new-meeting"
+                  type="url"
+                  value={newMeetingUrl}
+                  onChange={(e) => setNewMeetingUrl(e.target.value)}
+                  placeholder="https://meet.google.com/..."
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#F1E2F5] text-xs focus:outline-none focus:border-[#AE54C6]"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="new-desc" className="block text-[11px] font-bold text-[#645F80] mb-1">
+                  Description — optional
+                </label>
+                <textarea
+                  id="new-desc"
+                  rows={2}
+                  value={newDescription}
+                  onChange={(e) => setNewDescription(e.target.value)}
+                  placeholder="What you'll cover in this session…"
+                  className="w-full px-3.5 py-2 rounded-xl border border-[#F1E2F5] text-xs focus:outline-none focus:border-[#AE54C6] resize-none"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="new-type" className="block text-[11px] font-bold text-[#645F80] mb-1">
+                  Session Type
+                </label>
                 <select
+                  id="new-type"
                   value={newType}
                   onChange={(e) => setNewType(e.target.value as "CLASS" | "WELCOME")}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#F1E2F5] text-xs focus:outline-none focus:border-[#AE54C6] cursor-pointer"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#F1E2F5] text-xs bg-white focus:outline-none focus:border-[#AE54C6] cursor-pointer"
                 >
                   <option value="CLASS">Regular Class</option>
                   <option value="WELCOME">Orientation session</option>
@@ -253,64 +475,98 @@ function InstructorAttendanceContent() {
                   </p>
                 )}
               </div>
+
               <Button type="submit" size="sm" disabled={creating} className="w-full">
                 {creating ? "Creating…" : "Create Session"}
               </Button>
             </form>
 
-            <div className="space-y-2">
-              <h3 className="font-extrabold text-[#303654] text-sm px-1">Sessions ({sessions.length})</h3>
+            <div className="space-y-2.5">
+              <h3 className="font-extrabold text-[#303654] text-sm px-1">
+                Sessions ({sessions.length})
+              </h3>
               {sessions.length === 0 && (
                 <p className="text-xs text-[#645F80] px-1">No sessions yet for this course.</p>
               )}
-              {sessions.map((s) => (
-                <div
-                  key={s.id}
-                  onClick={() => setSelectedSessionId(s.id)}
-                  className={`p-4 rounded-xl border cursor-pointer transition-all ${
-                    selectedSessionId === s.id
-                      ? "bg-white border-[#AE54C6] shadow-md ring-2 ring-[#AE54C6]/20"
-                      : "bg-white border-[#F1E2F5] hover:border-[#AE54C6]/40"
-                  }`}
-                >
-                  <div className="flex items-center gap-1.5">
-                    <p className="text-xs font-bold text-[#303654]">{s.title}</p>
-                    {s.type === "WELCOME" && (
-                      <span className="px-1.5 py-0.5 rounded-md bg-[#F6ECF9] text-[#A16EBD] text-[9.5px] font-bold uppercase">
-                        Welcome
-                      </span>
+              {sessions.map((s) => {
+                const isCancelled = Boolean(s.cancelledAt);
+                return (
+                  <div
+                    key={s.id}
+                    onClick={() => setSelectedSessionId(s.id)}
+                    className={`p-4 rounded-xl border cursor-pointer transition-all space-y-2 ${
+                      selectedSessionId === s.id
+                        ? "bg-white border-[#AE54C6] shadow-md ring-2 ring-[#AE54C6]/20"
+                        : "bg-white border-[#F1E2F5] hover:border-[#AE54C6]/40"
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <p className="text-xs font-bold text-[#303654]">{s.title}</p>
+                      {s.type === "WELCOME" && (
+                        <span className="px-1.5 py-0.5 rounded-md bg-[#F6ECF9] text-[#A16EBD] text-[9.5px] font-bold uppercase">
+                          Orientation
+                        </span>
+                      )}
+                      {isCancelled && (
+                        <span className="px-1.5 py-0.5 rounded-md bg-rose-50 border border-rose-200 text-rose-700 text-[9.5px] font-bold uppercase">
+                          Cancelled
+                        </span>
+                      )}
+                    </div>
+
+                    <p className="text-[11px] text-[#645F80]">
+                      {formatLagosDateTimeFull(s.scheduledAt)} · {s.durationMinutes ?? 60} mins ·{" "}
+                      {formatLiveLocation(s.location ?? "ONLINE")}
+                    </p>
+
+                    {isCancelled && s.cancelReason && (
+                      <p className="text-[11px] text-rose-700 font-medium">
+                        Reason: {s.cancelReason}
+                      </p>
                     )}
-                  </div>
-                  <p className="text-[11px] text-[#645F80]">{new Date(s.scheduledAt).toLocaleString()}</p>
-                  <div className="flex items-center gap-1.5 mt-2" onClick={(e) => e.stopPropagation()}>
-                    <input
-                      type="url"
-                      value={recordingDrafts[s.id] ?? ""}
-                      onChange={(e) =>
-                        setRecordingDrafts((prev) => ({ ...prev, [s.id]: e.target.value }))
-                      }
-                      placeholder="Paste recording link (revision)"
-                      className="flex-1 px-2.5 py-1.5 rounded-lg border border-[#F1E2F5] text-[11px] focus:outline-none focus:border-[#AE54C6]"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => handleSaveRecording(s.id)}
-                      disabled={savingRecordingId === s.id}
-                      className="px-2.5 py-1.5 rounded-lg bg-[#F6ECF9] text-[#A16EBD] text-[11px] font-bold hover:bg-[#A16EBD] hover:text-white disabled:opacity-60 cursor-pointer"
+
+                    <div
+                      className="flex flex-wrap items-center gap-2 pt-1"
+                      onClick={(e) => e.stopPropagation()}
                     >
-                      {savingRecordingId === s.id ? "…" : "Save"}
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(s)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FAF8FF] border border-[#E5C8ED] text-[#303654] text-[11px] font-bold hover:bg-[#F7EDF9] cursor-pointer"
+                      >
+                        <Pencil className="w-3 h-3" /> Edit
+                      </button>
+
+                      {!isCancelled && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setError(null);
+                            setCancelReason("");
+                            setCancellingSession(s);
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-bold hover:bg-rose-100 cursor-pointer"
+                        >
+                          <Ban className="w-3 h-3" /> Cancel
+                        </button>
+                      )}
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
 
           {/* Right: roster marking */}
           <div className="lg:col-span-7">
             {selectedSessionId ? (
-              <form onSubmit={handleSaveRoster} className="bg-white border border-[#F1E2F5] rounded-3xl p-6 sm:p-8 shadow-md space-y-4">
-                <h2 className="text-lg font-black text-[#303654]">Mark Attendance ({roster.length} enrolled)</h2>
+              <form
+                onSubmit={handleSaveRoster}
+                className="bg-white border border-[#F1E2F5] rounded-3xl p-6 sm:p-8 shadow-md space-y-4"
+              >
+                <h2 className="text-lg font-black text-[#303654]">
+                  Mark Attendance ({roster.length} enrolled)
+                </h2>
 
                 {roster.length === 0 && (
                   <p className="text-xs text-[#645F80]">No enrolled students for this course yet.</p>
@@ -351,13 +607,12 @@ function InstructorAttendanceContent() {
                   ))}
                 </div>
 
-                {error && (
-                  <p className="text-xs font-semibold text-red-600 bg-red-50 border border-red-200 rounded-xl px-3 py-2">
-                    {error}
-                  </p>
-                )}
-
-                <Button type="submit" size="lg" disabled={saving || roster.length === 0} className="w-full">
+                <Button
+                  type="submit"
+                  size="lg"
+                  disabled={saving || roster.length === 0}
+                  className="w-full"
+                >
                   {saving ? "Saving…" : "Save Attendance"}
                 </Button>
               </form>
@@ -369,6 +624,217 @@ function InstructorAttendanceContent() {
           </div>
         </div>
       </main>
+
+      {/* Edit Session Modal */}
+      {editingSession && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <form
+            onSubmit={handleSaveEdit}
+            className="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto space-y-4"
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <h3 className="text-base font-extrabold text-[#1D2026]">Edit Live Session</h3>
+              <button
+                type="button"
+                aria-label="Close edit modal"
+                onClick={() => setEditingSession(null)}
+                className="p-1 rounded-lg text-[#645F80] hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div>
+              <label htmlFor="ed-title" className="block text-xs font-bold text-[#645F80] mb-1">
+                Title
+              </label>
+              <input
+                id="ed-title"
+                type="text"
+                required
+                value={editTitle}
+                onChange={(e) => setEditTitle(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="ed-when" className="block text-xs font-bold text-[#645F80] mb-1">
+                  Date &amp; time
+                </label>
+                <input
+                  id="ed-when"
+                  type="datetime-local"
+                  required
+                  value={editScheduledAt}
+                  onChange={(e) => setEditScheduledAt(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm"
+                />
+              </div>
+              <div>
+                <label htmlFor="ed-duration" className="block text-xs font-bold text-[#645F80] mb-1">
+                  Length (minutes)
+                </label>
+                <input
+                  id="ed-duration"
+                  type="number"
+                  min="15"
+                  max="480"
+                  value={editDurationMinutes}
+                  onChange={(e) => setEditDurationMinutes(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="ed-location" className="block text-xs font-bold text-[#645F80] mb-1">
+                  Place
+                </label>
+                <select
+                  id="ed-location"
+                  value={editLocation}
+                  onChange={(e) => setEditLocation(e.target.value as LiveSessionLocation)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm bg-white"
+                >
+                  <option value="ONLINE">Online</option>
+                  <option value="UMUAHIA_LAB">BEMS lab, Umuahia</option>
+                  <option value="HYBRID">Both (Online &amp; Lab)</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="ed-visibility" className="block text-xs font-bold text-[#645F80] mb-1">
+                  Visibility
+                </label>
+                <select
+                  id="ed-visibility"
+                  value={editVisibility}
+                  onChange={(e) => setEditVisibility(e.target.value as LiveSessionVisibility)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm bg-white"
+                >
+                  <option value="PUBLIC">Public schedule</option>
+                  <option value="STUDENTS">Course students only</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="ed-meeting" className="block text-xs font-bold text-[#645F80] mb-1">
+                Meeting link (https://)
+              </label>
+              <input
+                id="ed-meeting"
+                type="url"
+                value={editMeetingUrl}
+                onChange={(e) => setEditMeetingUrl(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="ed-recording" className="block text-xs font-bold text-[#645F80] mb-1">
+                Recording link (https://)
+              </label>
+              <input
+                id="ed-recording"
+                type="url"
+                value={editRecordingUrl}
+                onChange={(e) => setEditRecordingUrl(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="ed-desc" className="block text-xs font-bold text-[#645F80] mb-1">
+                Description
+              </label>
+              <textarea
+                id="ed-desc"
+                rows={3}
+                value={editDescription}
+                onChange={(e) => setEditDescription(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm resize-none"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setEditingSession(null)}
+              >
+                Close
+              </Button>
+              <Button type="submit" variant="purple" size="sm" disabled={savingEdit}>
+                {savingEdit ? "Saving…" : "Save Changes"}
+              </Button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Cancel Session Modal */}
+      {cancellingSession && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <form
+            onSubmit={handleConfirmCancel}
+            className="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4"
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <h3 className="text-base font-extrabold text-[#1D2026]">Cancel Live Session?</h3>
+              <button
+                type="button"
+                aria-label="Close cancel modal"
+                onClick={() => setCancellingSession(null)}
+                className="p-1 rounded-lg text-[#645F80] hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <p className="text-xs sm:text-sm text-[#645F80]">
+              This will mark <strong className="text-[#303654]">{cancellingSession.title}</strong>{" "}
+              as cancelled and notify enrolled students.
+            </p>
+
+            <div>
+              <label htmlFor="cancel-reason" className="block text-xs font-bold text-[#645F80] mb-1">
+                Reason (optional)
+              </label>
+              <input
+                id="cancel-reason"
+                type="text"
+                maxLength={300}
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                placeholder="e.g. Rescheduled to Friday"
+                className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setCancellingSession(null)}
+              >
+                Keep session
+              </Button>
+              <button
+                type="submit"
+                disabled={savingCancel}
+                className="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold disabled:opacity-60 cursor-pointer"
+              >
+                {savingCancel ? "Cancelling…" : "Confirm Cancel"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       <Footer />
     </div>

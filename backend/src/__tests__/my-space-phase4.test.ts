@@ -266,12 +266,12 @@ describe("reminders", () => {
     await runReminders(now);
     await runReminders(now); // a second run must not repeat it
 
-    const mine = await prisma.notification.findMany({ where: { userId: s.userId, title: { startsWith: "Class starts" } } });
+    const mine = await prisma.notification.findMany({ where: { userId: s.userId, title: { startsWith: "Live session starts" } } });
     expect(mine).toHaveLength(1);
     expect(mine[0].message).toContain("Vitest CSS Grid");
-    expect(mine[0].title).toBe("Class starts at 11:40 am");
-    expect(await prisma.notification.count({ where: { userId: off.userId, title: { startsWith: "Class starts" } } })).toBe(0);
-    expect(await prisma.notification.count({ where: { userId: pending.userId, title: { startsWith: "Class starts" } } })).toBe(0);
+    expect(mine[0].title).toBe("Live session starts at 11:40 am");
+    expect(await prisma.notification.count({ where: { userId: off.userId, title: { startsWith: "Live session starts" } } })).toBe(0);
+    expect(await prisma.notification.count({ where: { userId: pending.userId, title: { startsWith: "Live session starts" } } })).toBe(0);
   });
 
   it("nudges a student to keep a streak in the evening if they haven't studied today", async () => {
