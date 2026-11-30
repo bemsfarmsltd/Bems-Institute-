@@ -115,7 +115,8 @@ test("carousel arrows, dots, Pause/Play, and keyboard controls work", async ({ p
     page.getByRole("button", { name: "Go to slide 3 of 4", exact: true })
   ).toHaveAttribute("aria-current", "true");
 
-  await page.getByRole("searchbox", { name: "Search courses", exact: true }).click();
+  // Move focus off the carousel (it pauses while focused) without a click.
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.mouse.move(1350, 850);
   await page.waitForTimeout(7_200);
   await expect(activeSlide).toHaveAttribute("aria-label", "3 of 4");

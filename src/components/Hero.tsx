@@ -3,7 +3,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
 import { useLMS } from "@/context/LMSContext";
 import { apiFetch } from "@/lib/api-client";
 import { getAccentHex, getBannerConfig } from "@/lib/my-space-appearance";
@@ -18,7 +17,6 @@ import {
   MapPin,
   Pause,
   Play,
-  Search,
   Video
 } from "lucide-react";
 
@@ -70,9 +68,7 @@ const FALLBACK_SLIDES: HeroSlideItem[] = [
 ];
 
 export function Hero() {
-  const router = useRouter();
-  const { courses, user, mySpace } = useLMS();
-  const [heroSearch, setHeroSearch] = useState("");
+  const { user, mySpace } = useLMS();
 
   const [slides, setSlides] = useState<HeroSlideItem[]>(FALLBACK_SLIDES);
   const [currentIdx, setCurrentIdx] = useState(0);
@@ -126,12 +122,6 @@ export function Hero() {
     }, 7000);
     return () => clearInterval(id);
   }, [reducedMotion, paused, hovered, focused, tabHidden, slides.length]);
-
-  const handleHeroSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    const q = heroSearch.trim();
-    router.push(q ? `/courses?q=${encodeURIComponent(q)}` : "/courses");
-  };
 
   if (user?.role === "STUDENT" && mySpace) {
     const primaryCourse = mySpace.courses[0] ?? null;
@@ -444,50 +434,6 @@ export function Hero() {
         )}
       </div>
 
-      {/* Course Search + Track Pills directly under the carousel */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <form
-            onSubmit={handleHeroSearch}
-            role="search"
-            aria-label="Search BEMS courses"
-            className="flex-1 max-w-xl bg-[#FAF8FF] border border-[#E5C8ED] rounded-xl p-1.5 flex items-center gap-2 shadow-2xs"
-          >
-            <Search className="w-4 h-4 text-[#AE54C6] ml-2.5 shrink-0" aria-hidden="true" />
-            <label htmlFor="hero-course-search" className="sr-only">
-              Search courses
-            </label>
-            <input
-              id="hero-course-search"
-              type="search"
-              value={heroSearch}
-              onChange={(e) => setHeroSearch(e.target.value)}
-              placeholder="Search courses (e.g. Web, Design, AI, Cyber)…"
-              className="flex-1 min-w-0 bg-transparent px-2 py-2 text-xs sm:text-sm text-[#24292D] placeholder:text-[#747579] focus:outline-none"
-            />
-            <button
-              type="submit"
-              className="m-press px-4 py-2 rounded-lg bg-[#303654] hover:bg-[#24292D] text-white text-xs font-bold cursor-pointer shrink-0"
-            >
-              Search
-            </button>
-          </form>
-
-          {courses.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2">
-              {courses.map((c) => (
-                <Link
-                  key={c.id}
-                  href={`/courses/${c.slug}`}
-                  className="m-press px-3 py-1.5 rounded-full bg-[#F7EDF9] hover:bg-[#E5C8ED] text-[#303654] text-xs font-bold transition-colors"
-                >
-                  {c.title}
-                </Link>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
     </section>
   );
 }
