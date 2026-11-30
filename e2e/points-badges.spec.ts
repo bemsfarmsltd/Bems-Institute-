@@ -49,10 +49,12 @@ async function resetPointsActivity(studentEmail: string) {
     await prisma.userBadge.deleteMany({ where: { userId: student.id } });
     await prisma.notification.deleteMany({ where: { userId: student.id } });
     await prisma.learningEvent.deleteMany({ where: { userId: student.id } });
+    // Welcome setup done, so the dashboard doesn't send them to /welcome.
+    const onboarded = { goalType: "JOB", weeklyHours: 3, experienceLevel: "BEGINNER", onboardedAt: new Date() };
     await prisma.learningProfile.upsert({
       where: { userId: student.id },
-      update: { learningStreak: 0, leaderboardOptOut: false },
-      create: { userId: student.id }
+      update: { learningStreak: 0, leaderboardOptOut: false, ...onboarded },
+      create: { userId: student.id, ...onboarded }
     });
   } finally {
     await prisma.$disconnect();
