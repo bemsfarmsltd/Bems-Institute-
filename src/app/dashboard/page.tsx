@@ -25,6 +25,7 @@ import {
   RemindersCard
 } from "@/components/MySpacePhase4Cards";
 import { StudentMyPaymentsCard } from "@/components/StudentMyPaymentsCard";
+import { StudentProgressCard } from "@/components/StudentProgressCard";
 import {
   MY_SPACE_ACCENTS,
   MY_SPACE_BANNERS,
@@ -1234,6 +1235,9 @@ function StudentDashboardContent() {
                 </a>
               </div>
             )}
+
+            {/* Your progress (XP, level, rank, next-up badges) */}
+            <StudentProgressCard accentHex={activeAccentHex} />
 
             {/* Student My Payments (instalment schedule & receipts) */}
             <StudentMyPaymentsCard accentHex={activeAccentHex} />

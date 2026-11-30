@@ -575,6 +575,55 @@ export interface MySpaceBadge {
   earned: boolean;
   earnedAt: string | null;
   isNew: boolean;
+  progress?: {
+    current: number;
+    target: number;
+    percent: number;
+  };
+}
+
+export interface PointsRule {
+  key: string;
+  label: string;
+  points: number | null;
+}
+
+export interface PointsMeSummary {
+  totalXp: number;
+  monthXp: number;
+  level: number;
+  levelTitle: string;
+  xpIntoLevel: number;
+  xpForNextLevel: number;
+  streakDays: number;
+  hiddenFromLeaderboard: boolean;
+  rank: {
+    allTime: { rank: number; of: number } | null;
+    thisMonth: { rank: number; of: number } | null;
+  };
+  rules: PointsRule[];
+  pointsPerLevel: number;
+}
+
+export interface PointsMeResponse {
+  points: PointsMeSummary | null;
+  badges: MySpaceBadge[];
+}
+
+export interface LeaderboardPeriodEntry {
+  rank: number;
+  userId: string;
+  name: string;
+  track: string;
+  xpPoints: number;
+  totalXp: number;
+  level: number;
+  levelTitle: string;
+  streakDays: number;
+  badges: string[];
+  badgeDetails?: { id: string; title: string; icon: string }[];
+  badgesCount: number;
+  isMe: boolean;
 }
 
 export interface MySpaceData {

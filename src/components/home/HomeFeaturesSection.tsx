@@ -8,56 +8,58 @@ const FEATURES = [
     title: "Self-paced video lessons",
     description: "Watch HD lessons whenever your schedule allows and track your finish date.",
     Icon: PlayCircle,
-    bg: "bg-[#F7EDF9]",
-    color: "text-[#AE54C6]"
+    circleClass: "bg-[#AE54C6] text-white"
   },
   {
     title: "Tutor feedback on real projects",
     description: "Build milestone projects and a final capstone reviewed by your course tutor.",
     Icon: MessageSquareCheck,
-    bg: "bg-[#FEF6E0]",
-    color: "text-[#B45309]"
+    circleClass: "bg-[#303654] text-white"
   },
   {
     title: "Optional live sessions",
     description: "Join live Q&A and lab support at our Umuahia hub or online.",
     Icon: MapPin,
-    bg: "bg-[#E5F5F7]",
-    color: "text-[#0E7490]"
+    circleClass: "bg-[#F7C32E] text-[#303654]"
   },
   {
     title: "QR-verified certificate",
     description: "Graduate with a verifiable BEMS credential employers can check in one scan.",
     Icon: ShieldCheck,
-    bg: "bg-emerald-50",
-    color: "text-emerald-700"
+    circleClass: "bg-[#933EB0] text-white"
   }
 ];
 
 export function HomeFeaturesSection() {
   return (
-    <section className="py-12 md:py-16 bg-[#FAF8FF] border-y border-[#F1E2F5]">
+    <section className="py-16 md:py-24 bg-[#FAF8FF]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center max-w-2xl mx-auto mb-10">
-          <span className="text-xs font-extrabold uppercase tracking-wider text-[#AE54C6] block mb-1.5">
-            Built for practical outcomes
-          </span>
-          <h2 className="text-2xl sm:text-4xl font-extrabold text-[#24292D] tracking-tight">
+        <div className="text-center max-w-2xl mx-auto mb-12 sm:mb-16">
+          <h2 className="font-display text-2xl sm:text-4xl font-black text-[#303654] tracking-tight">
             Why learn with BEMS
           </h2>
+          <div
+            aria-hidden="true"
+            className="w-16 h-1 rounded-full bg-[#AE54C6] mx-auto my-4"
+          />
+          <p className="text-sm sm:text-base text-[#645F80]">
+            Everything you need to go from beginner to job-ready, at your own pace.
+          </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6">
-          {FEATURES.map(({ title, description, Icon, bg, color }) => (
-            <div
-              key={title}
-              className="m-lift bg-white rounded-2xl border border-[#F1E2F5] p-6 shadow-2xs space-y-3"
-            >
-              <div className={`w-12 h-12 rounded-2xl ${bg} ${color} flex items-center justify-center`}>
-                <Icon className="w-6 h-6" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10">
+          {FEATURES.map(({ title, description, Icon, circleClass }) => (
+            <div key={title} className="text-center flex flex-col items-center space-y-4">
+              <div
+                aria-hidden="true"
+                className={`w-24 h-24 sm:w-[120px] sm:h-[120px] rounded-full ${circleClass} flex items-center justify-center shadow-sm`}
+              >
+                <Icon className="w-10 h-10 sm:w-12 sm:h-12 stroke-[1.75]" />
               </div>
-              <h3 className="text-base font-extrabold text-[#303654]">{title}</h3>
-              <p className="text-xs sm:text-sm text-[#645F80] leading-relaxed">{description}</p>
+              <h3 className="text-base sm:text-lg font-extrabold text-[#303654]">{title}</h3>
+              <p className="text-xs sm:text-sm text-[#645F80] leading-relaxed max-w-xs line-clamp-2">
+                {description}
+              </p>
             </div>
           ))}
         </div>

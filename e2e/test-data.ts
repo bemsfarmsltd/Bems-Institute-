@@ -8,6 +8,22 @@ export type TestRole =
 
 export const E2E_PASSWORD = "E2E-Browser-Test-Only-2026!";
 
+export const E2E_POINTS_STUDENTS = {
+  desktop: {
+    name: "E2E Points Student",
+    email: "e2e-points-student@example.test"
+  },
+  phone: {
+    name: "E2E Points Phone Student",
+    email: "e2e-points-phone-student@example.test"
+  }
+} as const;
+
+export const E2E_LEADERBOARD_PEER = {
+  name: "First Learner",
+  email: "e2e-leaderboard-peer@example.test"
+};
+
 export const E2E_USERS: {
   key: string;
   name: string;

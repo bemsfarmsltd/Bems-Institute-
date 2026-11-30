@@ -27,21 +27,23 @@ export interface BadgeDef {
   description: string; // how to earn it, shown on locked badges too
   icon: string; // lucide icon name, a hint for the UI
   earned: (s: BadgeStats) => boolean;
+  /** How far along the student is: [current, target] (current capped at target). */
+  goal: (s: BadgeStats) => [number, number];
 }
 
 export const BADGES: BadgeDef[] = [
-  { id: "first-lesson", title: "First Step", description: "Finish your first lesson", icon: "footprints", earned: (s) => s.lessonsCompleted >= 1 },
-  { id: "module-complete", title: "Module Master", description: "Finish every lesson in a module", icon: "layers", earned: (s) => s.modulesCompleted >= 1 },
-  { id: "halfway", title: "Halfway There", description: "Reach 50% of a course", icon: "flag", earned: (s) => s.bestCoursePercent >= 50 },
-  { id: "course-complete", title: "All Lessons Done", description: "Finish every lesson in a course", icon: "book-check", earned: (s) => s.coursesCompleted >= 1 },
-  { id: "streak-3", title: "On a Roll", description: "Study 3 days in a row", icon: "flame", earned: (s) => s.longestDayStreak >= 3 },
-  { id: "streak-7", title: "Week Warrior", description: "Study 7 days in a row", icon: "flame", earned: (s) => s.longestDayStreak >= 7 },
-  { id: "goal-week", title: "Goal Getter", description: "Hit your weekly study goal", icon: "target", earned: (s) => s.weeksOnGoal >= 1 },
-  { id: "goal-3-weeks", title: "Consistency Champ", description: "Hit your weekly goal 3 weeks in a row", icon: "calendar-check", earned: (s) => s.bestWeeklyRun >= 3 },
-  { id: "first-project", title: "Shipped It", description: "Submit your first project", icon: "rocket", earned: (s) => s.projectsSubmitted >= 1 },
-  { id: "high-score", title: "Top Marks", description: "Score 85 or more on a graded project", icon: "star", earned: (s) => (s.bestProjectScore ?? 0) >= 85 },
-  { id: "quiz-ace", title: "Quiz Ace", description: "Score 100% on a quiz", icon: "trophy", earned: (s) => (s.bestQuizScore ?? 0) >= 100 },
-  { id: "certified", title: "Certified", description: "Earn your BEMS certificate", icon: "award", earned: (s) => s.certificates >= 1 }
+  { id: "first-lesson", title: "First Step", description: "Finish your first lesson", icon: "footprints", earned: (s) => s.lessonsCompleted >= 1, goal: (s) => [s.lessonsCompleted, 1] },
+  { id: "module-complete", title: "Module Master", description: "Finish every lesson in a module", icon: "layers", earned: (s) => s.modulesCompleted >= 1, goal: (s) => [s.modulesCompleted, 1] },
+  { id: "halfway", title: "Halfway There", description: "Reach 50% of a course", icon: "flag", earned: (s) => s.bestCoursePercent >= 50, goal: (s) => [s.bestCoursePercent, 50] },
+  { id: "course-complete", title: "All Lessons Done", description: "Finish every lesson in a course", icon: "book-check", earned: (s) => s.coursesCompleted >= 1, goal: (s) => [s.coursesCompleted, 1] },
+  { id: "streak-3", title: "On a Roll", description: "Study 3 days in a row", icon: "flame", earned: (s) => s.longestDayStreak >= 3, goal: (s) => [s.longestDayStreak, 3] },
+  { id: "streak-7", title: "Week Warrior", description: "Study 7 days in a row", icon: "flame", earned: (s) => s.longestDayStreak >= 7, goal: (s) => [s.longestDayStreak, 7] },
+  { id: "goal-week", title: "Goal Getter", description: "Hit your weekly study goal", icon: "target", earned: (s) => s.weeksOnGoal >= 1, goal: (s) => [s.weeksOnGoal, 1] },
+  { id: "goal-3-weeks", title: "Consistency Champ", description: "Hit your weekly goal 3 weeks in a row", icon: "calendar-check", earned: (s) => s.bestWeeklyRun >= 3, goal: (s) => [s.bestWeeklyRun, 3] },
+  { id: "first-project", title: "Shipped It", description: "Submit your first project", icon: "rocket", earned: (s) => s.projectsSubmitted >= 1, goal: (s) => [s.projectsSubmitted, 1] },
+  { id: "high-score", title: "Top Marks", description: "Score 85 or more on a graded project", icon: "star", earned: (s) => (s.bestProjectScore ?? 0) >= 85, goal: (s) => [s.bestProjectScore ?? 0, 85] },
+  { id: "quiz-ace", title: "Quiz Ace", description: "Score 100% on a quiz", icon: "trophy", earned: (s) => (s.bestQuizScore ?? 0) >= 100, goal: (s) => [s.bestQuizScore ?? 0, 100] },
+  { id: "certified", title: "Certified", description: "Earn your BEMS certificate", icon: "award", earned: (s) => s.certificates >= 1, goal: (s) => [s.certificates, 1] }
 ];
 
 /**
@@ -72,8 +74,8 @@ export async function awardBadges(userId: string, stats: BadgeStats): Promise<st
   return awarded;
 }
 
-/** Every badge with the student's status, for the dashboard (locked ones show how to earn them). */
-export async function listBadges(userId: string) {
+/** Every badge with the student's status, for the dashboard (locked ones show how to earn them, and how close they are when stats are given). */
+export async function listBadges(userId: string, stats?: BadgeStats) {
   const rows = await prisma.userBadge.findMany({ where: { userId } });
   const byId = new Map(rows.map((r) => [r.badgeId, r]));
   return BADGES.map((b) => {
@@ -85,9 +87,16 @@ export async function listBadges(userId: string) {
       icon: b.icon,
       earned: Boolean(row),
       earnedAt: row?.earnedAt ?? null,
-      isNew: Boolean(row && !row.seenAt)
+      isNew: Boolean(row && !row.seenAt),
+      progress: stats ? progressOf(b, stats, Boolean(row)) : null
     };
   });
+}
+
+function progressOf(b: BadgeDef, stats: BadgeStats, earned: boolean) {
+  const [raw, target] = b.goal(stats);
+  const current = earned ? target : Math.max(0, Math.min(raw, target));
+  return { current, target, percent: Math.round((current / target) * 100) };
 }
 
 /** The student has seen their new badges (after the dashboard celebrates them). */
