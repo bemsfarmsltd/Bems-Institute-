@@ -1194,3 +1194,22 @@ model Installment {
   @@unique([enrollmentId, seq])
   @@index([dueDate])
 }
+
+// Home page hero carousel (routes/hero-slides.ts). Admins edit the words,
+// image, button and order; images live in public/images/hero/ or at an
+// https link. Illustrative images only: never captioned as BEMS students.
+model HeroSlide {
+  id        String   @id @default(cuid())
+  title     String
+  subtitle  String?
+  imageUrl  String
+  imageAlt  String
+  ctaLabel  String?
+  ctaHref   String?
+  order     Int      @default(0)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([active, order])
+}
