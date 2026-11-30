@@ -3,8 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 const COURSE_TITLE = "E2E Test Course";
 const COURSE_SLUG = "e2e-test-course";
 const PREVIEW_TITLE = "E2E Free Preview Lesson";
-// Home hero search, and the catalogue search box (its own label).
-const HOME_SEARCH = { name: "Search courses", exact: true } as const;
+// The catalogue search box (its own label).
 const CATALOGUE_SEARCH = { name: "Search by course title, topic, or tutor" } as const;
 // Each lesson row links with the lesson name, e.g. "Watch preview: <title>".
 const PREVIEW_LINK = { name: `Watch preview: ${PREVIEW_TITLE}` } as const;
@@ -69,17 +68,19 @@ async function openPreviewModule(page: Page, withKeyboard = false) {
   await expect(moduleToggle).toHaveAttribute("aria-expanded", "true");
 }
 
-test("home search leads through filtered catalogue to the course enrol box", async ({
+test("home leads through the filtered catalogue to the course enrol box", async ({
   page
 }) => {
+  // The home page's own search bar was removed at the owner's request; the
+  // hero's "Browse courses" leads to the catalogue, which has the search.
+  // Start as a returning visitor so the first-visit tour isn't over the link.
+  await page.addInitScript(() => window.localStorage.setItem("bems_tour_seen_home", "1"));
   await page.goto("/");
-
-  const homeSearch = page.getByRole("searchbox", HOME_SEARCH);
-  await homeSearch.fill("E2E");
-  await homeSearch.press("Enter");
+  await page.getByRole("link", { name: "Browse courses" }).first().click();
   await expect(page).toHaveURL(/\/courses(?:\?.*)?$/);
 
   const catalogSearch = page.getByRole("searchbox", CATALOGUE_SEARCH);
+  await catalogSearch.fill("E2E");
   await expect(catalogSearch).toHaveValue("E2E");
   await expect(page.getByText("E2E Intermediate Analytics")).toBeVisible();
   await expect(page.getByRole("link", { name: COURSE_TITLE, exact: true })).toBeVisible();
