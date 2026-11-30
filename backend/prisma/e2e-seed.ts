@@ -351,6 +351,47 @@ async function main() {
       });
     }
 
+    const liveSessions = [
+      {
+        id: "e2e-live-public-session",
+        title: "E2E Public Live Session",
+        description: "A public session for browser-test coverage.",
+        scheduledAt: new Date(Date.now() + 2 * 60 * 60 * 1000),
+        durationMinutes: 60,
+        location: "ONLINE",
+        visibility: "PUBLIC",
+        meetingUrl: "https://meet.example.test/e2e-public",
+        type: "CLASS" as const,
+        cancelledAt: null,
+        cancelReason: null,
+        recordingUrl: null,
+        courseId: quizCourse.id
+      },
+      {
+        id: "e2e-live-students-session",
+        title: "E2E Students-Only Live Session",
+        description: "A confirmed-students-only session for browser-test coverage.",
+        scheduledAt: new Date(Date.now() - 5 * 60 * 1000),
+        durationMinutes: 480,
+        location: "ONLINE",
+        visibility: "STUDENTS",
+        meetingUrl: "https://meet.example.test/e2e-students",
+        type: "CLASS" as const,
+        cancelledAt: null,
+        cancelReason: null,
+        recordingUrl: null,
+        courseId: quizCourse.id
+      }
+    ];
+
+    for (const session of liveSessions) {
+      await prisma.liveSession.upsert({
+        where: { id: session.id },
+        update: session,
+        create: session
+      });
+    }
+
     await prisma.enrollment.upsert({
       where: {
         userId_courseId: { userId: student.id, courseId: course.id }
