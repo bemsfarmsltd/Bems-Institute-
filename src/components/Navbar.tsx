@@ -376,7 +376,7 @@ export function Navbar() {
                   href="/live"
                   className="flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-medium text-[#747579] hover:bg-[#F7EDF9]/50 hover:text-[#AE54C6]"
                 >
-                  <Video className="w-3.5 h-3.5 text-[#AE54C6]" /> Live Studio
+                  <Video className="w-3.5 h-3.5 text-[#AE54C6]" /> Live sessions
                 </Link>
                 <Link
                   href="/community"
@@ -652,7 +652,7 @@ export function Navbar() {
                   }`}
                 >
                   <Video className="w-4 h-4 text-[#AE54C6] shrink-0" />
-                  <span className="truncate">Live Studio</span>
+                  <span className="truncate">Live sessions</span>
                 </Link>
                 <Link
                   href="/community"
