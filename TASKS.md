@@ -8,9 +8,11 @@ section.
 
 | Task | Agent | Branch | Files / areas | Started |
 |---|---|---|---|---|
+| **Hero carousel API** (done, 186/186 backend tests; Antigravity can start): home page slides managed by admins (words, image, button, order, on/off; at most 6 shown), 4 starting slides. API below. | Claude Code | `claude/live-sessions` | `backend/` (schema + migration, `routes/hero-slides.ts`) | 2026-11-30 |
+| **Hero carousel + generated images** (start now, same branch as Live sessions UI): generate 4 hero images, rebuild the home hero as a full-width carousel, add Admin "Home page slides". Brief below. | Antigravity | `antigravity/live-sessions`, off `claude/live-sessions` | `public/images/hero/`, `public/images/CREDITS.md`, `src/components/Hero.tsx`, `src/app/admin/page.tsx` (slides) | 2026-11-30 |
 | **Live sessions API** (done, 184/184 backend tests; Antigravity can start): one public schedule of upcoming sessions across courses (join link and recordings only for the course's students); session details (description, length, place, public or students-only); "Add to calendar" file; tutors edit and cancel sessions and students are told; reminders skip cancelled sessions and re-send after a move. API below. | Claude Code | `claude/live-sessions` | `backend/` (schema + migration, `lib/live-sessions.ts`, `routes/live-sessions.ts`, `routes/attendance.ts`, `lib/reminders.ts`, `lib/my-space.ts`) | 2026-12-01 |
 | **Live sessions UI** (start now): rebuild `/live` as the schedule, add `/live/[id]`, update the tutor scheduling screen, and show upcoming sessions on the course page and home page. Brief below. | Antigravity | `antigravity/live-sessions`, off `claude/live-sessions` | `src/app/live/**`, `src/app/instructor/attendance/page.tsx`, `src/app/courses/[slug]/page.tsx`, a home section, `src/types/lms.ts` | 2026-12-01 |
-| **Live sessions browser tests** (after Antigravity pushes): the schedule as a visitor and as a student (join link only for the student), a session page, "Add to calendar", a tutor scheduling and cancelling a session, 375px layout. Keep the existing 33. | GitHub Copilot | `copilot/live-tests`, off `antigravity/live-sessions` | `e2e/`, `backend/prisma/e2e-seed.ts` | 2026-12-01 |
+| **Live sessions + hero browser tests** (after Antigravity pushes): the schedule as a visitor and as a student (join link only for the student), a session page, "Add to calendar", a tutor scheduling and cancelling a session; the hero carousel (arrows, dots, pause, keyboard, no auto-advance with reduced motion) and Admin "Home page slides"; 375px layout. Keep the existing 33. | GitHub Copilot | `copilot/live-tests`, off `antigravity/live-sessions` | `e2e/`, `backend/prisma/e2e-seed.ts` | 2026-12-01 |
 | **Quiz upgrades API** (merged in PR #13, live 2026-11-29): question types (single, multiple, true/false, short text) with points and images; time limits kept by the server; shuffled questions and answers; attempt limits and a wait between retakes; a review with right answers and explanations after submitting; answer keys no longer sent to students; admin quiz editor API. API below. | Claude Code | `claude/quiz-upgrades` | `backend/` (schema + migration, `lib/quiz.ts`, `routes/quizzes.ts`, `routes/lms.ts`, `routes/admin.ts`, `lib/lms-mappers.ts`) | 2026-11-30 |
 | **Quiz upgrades UI + new home page style** (merged in PR #13, live 2026-11-29): the quiz page (intro, timer, one question at a time, review), the admin quiz editor, then rebuild the home page in the style of the chosen landing page. Briefs below. | Antigravity | `antigravity/quiz-and-home`, off `claude/quiz-upgrades` | `src/app/learn/[slug]/quiz/[quizId]/`, new quiz components, `src/components/admin/` (quiz editor), `src/app/page.tsx`, home components, `src/types/lms.ts` | 2026-11-30 |
 | **Quiz + home browser tests** (merged in PR #13): take a quiz with every question type, the review, attempt limits, the timer; the new home page at 375px and desktop. Keep the existing 25. | GitHub Copilot | `copilot/quiz-tests`, off `antigravity/quiz-and-home` | `e2e/`, `backend/prisma/e2e-seed.ts` | 2026-11-30 |
@@ -36,6 +38,44 @@ section.
 | **My Space API, Phase 1** (done; Codex findings fixed in fee8b17; browser-tested with the UI, awaiting merge): welcome-setup answers saved privately; one `GET /api/lms/my-space` with first name + Lagos-time greeting, per course tutor / class type / cohort countdown / progress / next lesson / next live class / latest feedback, this week's study time vs the student's own weekly hours, streak. Also: the student live-classes list no longer gives meeting links to unpaid registrations. API below. | Claude Code | `claude/my-space` | `backend/` (schema + migration, `lib/my-space.ts`, `routes/lms.ts`, `routes/attendance.ts`) | 2026-11-16 |
 | **My Space UI, Phase 1** (done, browser-tested end to end at 375px + desktop, awaiting merge): welcome setup, personal dashboard header, Continue-where-you-left-off, personal home for signed-in students, fix the 375px dashboard header overlap. Per the API below. | Antigravity | `antigravity/my-space-ui`, off `claude/my-space` | `src/app/dashboard/page.tsx`, new `src/app/welcome/page.tsx`, `src/app/page.tsx` / `src/components/Hero.tsx`, `src/context/LMSContext.tsx` | 2026-11-16 |
 | **Personalisation audit + My Space review** (done; 2 findings fixed): (1) walk the whole student journey (sign up → register → pay → confirmed → learn → feedback) at 375px and desktop, and list every spot that feels generic or impersonal (same for everyone, placeholder people/numbers, "Student" instead of their name, fake activity), with file:line and a one-line fix; (2) review `claude/my-space` for privacy (no other student's data, no meeting/lesson links before confirmation, staff behaviour) and the Lagos week/greeting edge cases; add tests in `backend/src/__tests__/` | Codex | `codex/my-space-review` | Read all; write `backend/src/__tests__/` + notes here | 2026-11-16 |
+
+### Hero carousel API (Claude Code → Antigravity)
+
+The home page hero becomes a full-width photo carousel. Admins manage the slides.
+
+- **Public**: `GET /api/settings/hero-slides` → `{ slides: [{ id, title, subtitle, imageUrl, imageAlt, ctaLabel, ctaHref, order, active }] }`. Only active slides, in order, at most 6. Four starting slides come with the database update, pointing at `/images/hero/hero-1.webp` … `hero-4.webp`: you create those files (brief below). If the request fails or returns none, show the same four built into the page.
+- **Admin** (`settings.manage`, Admin; every change audited):
+  - `GET /api/admin/hero-slides` → `{ slides (all, including switched off), maxActive: 6 }`.
+  - `POST /api/admin/hero-slides` `{ title (≤80), subtitle? (≤200), imageUrl, imageAlt (≤150, required), ctaLabel? (≤40), ctaHref?, active? }` → `{ slide }`.
+  - `PATCH /api/admin/hero-slides/:id` with any of those → `{ slide }`.
+  - `DELETE /api/admin/hero-slides/:id`.
+  - `PUT /api/admin/hero-slides/order` `{ slideIds }` (every id once).
+  - `imageUrl` and `ctaHref` must be a path on this site (`/images/hero/x.webp`, `/courses`, `/#pricing`) or a full `https://` link. 400 `{ error }` otherwise, and when a 7th slide would be switched on ("At most 6 slides can be shown…"). Show the message.
+
+### Hero carousel + images brief (Antigravity)
+
+The owner wants the home hero to look like the theme's full-width photo slider (big photo across the whole width, a text panel on top, arrows left and right). Rebuild it in **our** colours, fonts and words, and replace the current hero.
+
+**1. Generate the 4 images** (with your image tool), saved as `public/images/hero/hero-1.webp` … `hero-4.webp`:
+- 1920×1080, WebP, **under 250 KB each** (many visitors are on slow mobile data). Also check how each crops on a 375px phone (keep the subject where `object-position` can hold it).
+- The mood: excitement about learning, and clearly an online learning platform. Bright, warm, natural light, a modern Nigerian setting, with touches of our purple (#AE54C6) and navy (#303654). Ideas, one per slide to match the starting slide text:
+  1. A laptop on a bright desk playing a course video with a progress bar; notebook, coffee.
+  2. A learner taking notes beside a laptop showing a lesson (seen from behind or the side).
+  3. A workspace with code on one screen and a design tool on another.
+  4. A study table with a notebook, a phone showing a payment-plan screen, and a laptop.
+- **Rules**: no readable text, logos or brand names in the images (AI-made text looks broken, and no other companies' logos). No made-up numbers or dashboards that look like real BEMS data. Don't copy or imitate the theme's photos. If people appear, they're illustrative only: never caption or describe them as BEMS students, tutors or graduates. Add each file to `public/images/CREDITS.md` as "AI-generated with <tool>, <date>, illustrative".
+- Leave room on one side of each image for the text panel, or plan for a dark gradient behind the text.
+
+**2. The carousel** (replaces the hero in `src/components/Hero.tsx`):
+- Full-width slides from `GET /api/settings/hero-slides` (fallback: the 4 built in). Each slide has a text panel: the title as the slide heading (the first slide's title is the page's `h1`, the others `h2`), the subtitle, and the button (`ctaLabel` → `ctaHref`). Text contrast at least 4.5:1 over the photo: use a semi-transparent panel or a gradient.
+- Round arrow buttons left and right (with `aria-label` "Previous slide" / "Next slide"), dots ("Go to slide 2 of 4", current one marked), swipe on phones, and left/right arrow keys when focused.
+- **Moving on its own**: every 7 seconds only if the visitor hasn't asked for reduced motion; it pauses on hover, on keyboard focus and when the tab is hidden; and it has a visible **Pause / Play** button (an accessibility rule for anything that moves by itself). Use `aria-roledescription="carousel"` on the region, and give each slide `role="group"`, `aria-roledescription="slide"` and the label "1 of 4". Don't announce every slide change.
+- Only the first image loads straight away (Next `Image` with `priority`); the rest lazy-load. No layout jump while images load (fixed height: about 560px desktop, about 460px phone).
+- Keep the course search and the track buttons directly under the carousel, so search stays one step away.
+
+**3. Admin "Home page slides"** (Admin Settings): a list with image thumbnail, title and an on/off switch, plus Edit (all fields, a live preview of the image from `imageUrl`), move up/down, Delete (confirm) and Add. Next to the image field, say: images go in `public/images/hero/` (ask the developer), or paste an `https://` image link.
+
+Check at 375px and 1366px, keyboard only, and with reduced motion on (no auto-advance). `npm run build` must pass.
 
 ### Live sessions API (Claude Code → Antigravity)
 
