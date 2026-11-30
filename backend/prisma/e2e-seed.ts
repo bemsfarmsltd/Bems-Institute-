@@ -1,7 +1,12 @@
 import { hash } from "bcryptjs";
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
-import { E2E_PASSWORD, E2E_USERS } from "../../e2e/test-data";
+import {
+  E2E_LEADERBOARD_PEER,
+  E2E_PASSWORD,
+  E2E_POINTS_STUDENTS,
+  E2E_USERS
+} from "../../e2e/test-data";
 
 function assertThrowawayDatabase(connectionString: string | undefined) {
   if (process.env.E2E_TEST_DATABASE !== "1" || !connectionString) {
@@ -140,6 +145,96 @@ async function main() {
         order: 2,
         isFreePreview: false,
         moduleId: previewModule.id
+      }
+    });
+
+    for (const pointsAccount of Object.values(E2E_POINTS_STUDENTS)) {
+      const pointsStudent = await prisma.user.upsert({
+        where: { email: pointsAccount.email },
+        update: {
+          name: pointsAccount.name,
+          passwordHash,
+          role: "STUDENT",
+          extraRoles: [],
+          deactivatedAt: null,
+          tokenVersion: 0
+        },
+        create: {
+          name: pointsAccount.name,
+          email: pointsAccount.email,
+          passwordHash,
+          role: "STUDENT"
+        }
+      });
+
+      await prisma.learningProfile.upsert({
+        where: { userId: pointsStudent.id },
+        update: { learningStreak: 0, leaderboardOptOut: false },
+        create: { userId: pointsStudent.id }
+      });
+      await prisma.enrollment.upsert({
+        where: {
+          userId_courseId: { userId: pointsStudent.id, courseId: course.id }
+        },
+        update: {
+          status: "ACTIVE",
+          paymentPlan: "full",
+          amountPaid: 1000,
+          totalDue: 1000,
+          paymentStatus: "PAID_FULL",
+          paymentReference: `e2e-points-${pointsStudent.id}`,
+          source: "e2e"
+        },
+        create: {
+          userId: pointsStudent.id,
+          courseId: course.id,
+          status: "ACTIVE",
+          paymentPlan: "full",
+          amountPaid: 1000,
+          totalDue: 1000,
+          paymentStatus: "PAID_FULL",
+          paymentReference: `e2e-points-${pointsStudent.id}`,
+          source: "e2e"
+        }
+      });
+    }
+
+    const leaderboardPeer = await prisma.user.upsert({
+      where: { email: E2E_LEADERBOARD_PEER.email },
+      update: {
+        name: E2E_LEADERBOARD_PEER.name,
+        passwordHash,
+        role: "STUDENT",
+        extraRoles: [],
+        deactivatedAt: null,
+        tokenVersion: 0
+      },
+      create: {
+        name: E2E_LEADERBOARD_PEER.name,
+        email: E2E_LEADERBOARD_PEER.email,
+        passwordHash,
+        role: "STUDENT"
+      }
+    });
+    await prisma.learningProfile.upsert({
+      where: { userId: leaderboardPeer.id },
+      update: { learningStreak: 0, leaderboardOptOut: false },
+      create: { userId: leaderboardPeer.id }
+    });
+    const peerActivityAt = new Date();
+    await prisma.userProgress.upsert({
+      where: {
+        userId_lessonId: {
+          userId: leaderboardPeer.id,
+          lessonId: "e2e-test-locked-lesson"
+        }
+      },
+      update: { isCompleted: true, completedAt: peerActivityAt },
+      create: {
+        userId: leaderboardPeer.id,
+        lessonId: "e2e-test-locked-lesson",
+        isCompleted: true,
+        completedAt: peerActivityAt
       }
     });
 
