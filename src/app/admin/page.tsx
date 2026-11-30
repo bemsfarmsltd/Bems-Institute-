@@ -11,6 +11,7 @@ import QRCode from "qrcode";
 import { UserAvatar } from "@/components/UserAvatar";
 import { CountUp } from "@/components/CountUp";
 import { AuditLogPanel } from "@/components/AuditLogPanel";
+import { AdminHeroSlidesPanel } from "@/components/admin/AdminHeroSlidesPanel";
 import { AdminCourseEditorModal, type EditableAdminCourse } from "@/components/admin/AdminCourseEditorModal";
 import type { UserRole } from "@/types/lms";
 import {
@@ -67,6 +68,7 @@ import {
   ExternalLink,
   MessageCircle,
   History,
+  Image as ImageIcon,
 } from "lucide-react";
 
 interface EduportStudentCard {
@@ -449,6 +451,7 @@ function AdminDashboardContent() {
     | "staff"
     | "course-tutors"
     | "tutor-applications"
+    | "hero-slides"
     | "audit"
     | "security"
     | "notification"
@@ -4876,6 +4879,7 @@ function AdminDashboardContent() {
                     { id: "staff", label: "Staff & Access", icon: Users },
                     { id: "course-tutors", label: "Course tutors", icon: GraduationCap },
                     { id: "tutor-applications", label: "Tutor applications", icon: ClipboardList },
+                    { id: "hero-slides", label: "Home page slides", icon: ImageIcon },
                     { id: "audit", label: "Audit log", icon: History },
                     { id: "security", label: "Security", icon: Shield },
                     { id: "notification", label: "Notification Settings", icon: Bell },
@@ -4895,6 +4899,7 @@ function AdminDashboardContent() {
                               | "staff"
                               | "course-tutors"
                               | "tutor-applications"
+                              | "hero-slides"
                               | "audit"
                               | "security"
                               | "notification"
@@ -6083,6 +6088,8 @@ function AdminDashboardContent() {
                       </div>
                     </div>
                   )}
+
+                  {settingsSubTab === "hero-slides" && <AdminHeroSlidesPanel />}
 
                   {settingsSubTab === "audit" && <AuditLogPanel />}
 

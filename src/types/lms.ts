@@ -271,6 +271,18 @@ export interface LiveSessionItem {
   hasRecording: boolean;
 }
 
+export interface HeroSlideItem {
+  id: string;
+  title: string;
+  subtitle: string | null;
+  imageUrl: string;
+  imageAlt: string;
+  ctaLabel: string | null;
+  ctaHref: string | null;
+  order: number;
+  active: boolean;
+}
+
 export interface QuizResult {
   quizId: string;
   userId: string;
