@@ -124,52 +124,50 @@ export function HomeStatsSection() {
 
   return (
     <section aria-label="BEMS platform numbers, devices, and features">
-      {/* Part 1: Real numbers band over a generated background photo */}
-      <div className="relative min-h-[320px] flex items-center py-12 md:py-16 overflow-hidden bg-[#303654]">
-        <Image
-          src="/images/stats/stats-bg-1.webp"
-          alt="Calm sunlit study lounge with a laptop and notebook on a wooden desk"
-          fill
-          loading="lazy"
-          sizes="100vw"
-          className="object-cover object-center"
-        />
-        <div
-          className="absolute inset-0 bg-[#303654]/80"
-          aria-hidden="true"
-        />
+      {/* Part 1: What you get with BEMS (services grid) */}
+      <div className="bg-white py-14 md:py-20">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="text-center max-w-2xl mx-auto mb-12 md:mb-14">
+            <h2 className="font-display text-2xl sm:text-4xl font-black text-[#303654] tracking-tight">
+              What you get with BEMS
+            </h2>
+            <div
+              className="w-16 h-1 rounded-full bg-[#AE54C6] mx-auto my-4"
+              aria-hidden="true"
+            />
+          </div>
 
-        <div className="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-8 text-center">
-            {statItems.map((item) => (
-              <div key={item.label} className="flex flex-col items-center">
-                <div className="font-display text-4xl sm:text-5xl font-black text-white tracking-tight">
-                  {courses.length === 0 ? (
-                    <span aria-hidden="true">—</span>
-                  ) : (
-                    <>
-                      <span className="sr-only">
-                        {item.value.toLocaleString("en-NG")}
-                      </span>
-                      <span aria-hidden="true">
-                        <CountUp value={item.value} />
-                      </span>
-                    </>
-                  )}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-10">
+            {SERVICES.map(({ title, description, Icon, iconColor, href }) => (
+              <div key={title} className="flex items-start gap-4">
+                <div className="shrink-0 mt-0.5">
+                  <Icon
+                    className={`w-6 h-6 ${iconColor}`}
+                    aria-hidden="true"
+                  />
                 </div>
-                <div
-                  className="w-10 h-1 rounded-full bg-[#AE54C6] my-3"
-                  aria-hidden="true"
-                />
-                <p className="text-sm sm:text-base font-semibold text-white/95">
-                  {item.label}
-                </p>
+                <div>
+                  <h3 className="font-display text-lg font-bold text-[#303654] leading-snug mb-1.5">
+                    {href ? (
+                      <Link
+                        href={href}
+                        className="hover:text-[#AE54C6] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#AE54C6] rounded"
+                      >
+                        {title}
+                      </Link>
+                    ) : (
+                      title
+                    )}
+                  </h3>
+                  <p className="text-sm text-slate-600 leading-relaxed">
+                    {description}
+                  </p>
+                </div>
               </div>
             ))}
           </div>
         </div>
       </div>
-
       {/* Part 2: The site on every device */}
       <div className="bg-[#FAF8FF] py-14 md:py-20 border-b border-[#F1E2F5] overflow-x-clip">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -272,50 +270,52 @@ export function HomeStatsSection() {
         </div>
       </div>
 
-      {/* Part 3: What you get with BEMS (services grid) */}
-      <div className="bg-white py-14 md:py-20">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-2xl mx-auto mb-12 md:mb-14">
-            <h2 className="font-display text-2xl sm:text-4xl font-black text-[#303654] tracking-tight">
-              What you get with BEMS
-            </h2>
-            <div
-              className="w-16 h-1 rounded-full bg-[#AE54C6] mx-auto my-4"
-              aria-hidden="true"
-            />
-          </div>
+      {/* Part 3: Real numbers band over a generated background photo */}
+      <div className="relative min-h-[320px] flex items-center py-12 md:py-16 overflow-hidden bg-[#303654]">
+        <Image
+          src="/images/stats/stats-bg-1.webp"
+          alt="Calm sunlit study lounge with a laptop and notebook on a wooden desk"
+          fill
+          loading="lazy"
+          sizes="100vw"
+          className="object-cover object-center"
+        />
+        <div
+          className="absolute inset-0 bg-[#303654]/80"
+          aria-hidden="true"
+        />
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-10">
-            {SERVICES.map(({ title, description, Icon, iconColor, href }) => (
-              <div key={title} className="flex items-start gap-4">
-                <div className="shrink-0 mt-0.5">
-                  <Icon
-                    className={`w-6 h-6 ${iconColor}`}
-                    aria-hidden="true"
-                  />
+        <div className="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-8 text-center">
+            {statItems.map((item) => (
+              <div key={item.label} className="flex flex-col items-center">
+                <div className="font-display text-4xl sm:text-5xl font-black text-white tracking-tight">
+                  {courses.length === 0 ? (
+                    <span aria-hidden="true">—</span>
+                  ) : (
+                    <>
+                      <span className="sr-only">
+                        {item.value.toLocaleString("en-NG")}
+                      </span>
+                      <span aria-hidden="true">
+                        <CountUp value={item.value} />
+                      </span>
+                    </>
+                  )}
                 </div>
-                <div>
-                  <h3 className="font-display text-lg font-bold text-[#303654] leading-snug mb-1.5">
-                    {href ? (
-                      <Link
-                        href={href}
-                        className="hover:text-[#AE54C6] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#AE54C6] rounded"
-                      >
-                        {title}
-                      </Link>
-                    ) : (
-                      title
-                    )}
-                  </h3>
-                  <p className="text-sm text-slate-600 leading-relaxed">
-                    {description}
-                  </p>
-                </div>
+                <div
+                  className="w-10 h-1 rounded-full bg-[#AE54C6] my-3"
+                  aria-hidden="true"
+                />
+                <p className="text-sm sm:text-base font-semibold text-white/95">
+                  {item.label}
+                </p>
               </div>
             ))}
           </div>
         </div>
       </div>
+
     </section>
   );
 }
