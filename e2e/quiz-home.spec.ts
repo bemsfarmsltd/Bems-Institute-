@@ -185,7 +185,10 @@ test("the new home page is usable at the configured phone and desktop viewports"
   await expect(
     page.getByRole("heading", { name: /Learn in Umuahia, earn anywhere/i, level: 1 })
   ).toBeVisible();
-  await expect(page.getByRole("link", { name: "Browse courses" })).toBeVisible();
+  // The hero's button (the devices badge further down is a second "Browse courses" link).
+  await expect(
+    page.getByRole("region", { name: "Featured highlights" }).getByRole("link", { name: "Browse courses" }).first()
+  ).toBeVisible();
 
   const dimensions = await page.evaluate(() => ({
     viewport: document.documentElement.clientWidth,
