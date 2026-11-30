@@ -8,8 +8,10 @@ section.
 
 | Task | Agent | Branch | Files / areas | Started |
 |---|---|---|---|---|
+| **Numbers, devices and services section** (start now): replace the home page numbers block with one 3-part section: real numbers over a generated background photo, our real site in desktop/tablet/phone frames with a purple badge, and a 6-item "What you get with BEMS" grid. Brief below. | Antigravity | `antigravity/showcase`, off `claude/showcase-brief` | `public/images/stats/`, `public/images/CREDITS.md`, `src/components/home/HomeStatsSection.tsx` (or a new component) | 2026-11-30 |
+| **Numbers, devices and services browser tests** (after Antigravity pushes): the four numbers match the catalogue, the badge links to /courses, the 6 services and their links, the old two-card block is gone, reduced motion shows final numbers, 375px/768px/1366px with no sideways scrolling. Keep the existing tests. | GitHub Copilot | `copilot/showcase-tests`, off `antigravity/showcase` | `e2e/` | 2026-11-30 |
 | **Course gallery + generated images** (done, `npm run build` passes): generated 8 course images in `public/images/gallery/`, credited in `CREDITS.md`, rebuilt "Inside our courses" as an edge-to-edge 8-photo gallery with purple hover/focus card and mobile labels, removed the 4 course cards. | Antigravity | `antigravity/course-gallery`, off `claude/course-gallery-brief` | `public/images/gallery/`, `public/images/CREDITS.md`, `src/components/home/HomeGalleryCoursesSection.tsx` | 2026-11-30 |
-| **Course gallery browser tests** (after Antigravity pushes): 8 tiles link to the right course pages, the overlay shows on hover and on keyboard focus, phones show the title label and a tap opens the course, 375px/768px/1366px layouts with no sideways scrolling, and the course cards are gone from the home page. Keep the existing tests. | GitHub Copilot | `copilot/gallery-tests`, off `antigravity/course-gallery` | `e2e/` | 2026-11-30 |
+| **Course gallery browser tests** (merged in PR #18): 8 tiles link to the right course pages, the overlay shows on hover and on keyboard focus, phones show the title label and a tap opens the course, 375px/768px/1366px layouts with no sideways scrolling, and the course cards are gone from the home page. Keep the existing tests. | GitHub Copilot | `copilot/gallery-tests`, off `antigravity/course-gallery` | `e2e/` | 2026-11-30 |
 | **Points & badges API** (merged in PR #15, live 2026-11-30): one points formula (lessons, best quiz scores, certificates, badges), levels, "my points" with ranks and badge progress, leaderboard by month or all time with real badges, short names for others and an opt-out. API below. | Claude Code | `claude/points-badges` | `backend/` (schema + migration, `lib/leaderboard.ts`, `lib/badges.ts`, `lib/my-space.ts`, `routes/lms.ts`) | 2026-11-30 |
 | **Points & badges UI + "Why learn with BEMS" redesign** (merged in PR #15, live 2026-11-30): navbar XP chip, dashboard progress card with badge progress, badge celebration, leaderboard tabs and opt-out, points after lessons and quizzes; then the new features section. Briefs below. | Antigravity | `antigravity/points-badges`, off `claude/points-badges` | `src/components/Navbar.tsx`, `src/app/dashboard/page.tsx`, `src/app/leaderboard/**`, `src/components/BadgeShelf.tsx`, quiz results + lesson page, `src/components/home/HomeFeaturesSection.tsx` | 2026-11-30 |
 | **Points & badges browser tests** (merged in PR #15): a student finishes a lesson and sees points and a badge, the dashboard card, the leaderboard tabs and opt-out, short names for others; the redesigned features section at 375px and desktop. Keep the existing tests. | GitHub Copilot | `copilot/points-tests`, off `antigravity/points-badges` | `e2e/`, `backend/prisma/e2e-seed.ts` | 2026-11-30 |
@@ -43,6 +45,43 @@ section.
 | **My Space API, Phase 1** (done; Codex findings fixed in fee8b17; browser-tested with the UI, awaiting merge): welcome-setup answers saved privately; one `GET /api/lms/my-space` with first name + Lagos-time greeting, per course tutor / class type / cohort countdown / progress / next lesson / next live class / latest feedback, this week's study time vs the student's own weekly hours, streak. Also: the student live-classes list no longer gives meeting links to unpaid registrations. API below. | Claude Code | `claude/my-space` | `backend/` (schema + migration, `lib/my-space.ts`, `routes/lms.ts`, `routes/attendance.ts`) | 2026-11-16 |
 | **My Space UI, Phase 1** (done, browser-tested end to end at 375px + desktop, awaiting merge): welcome setup, personal dashboard header, Continue-where-you-left-off, personal home for signed-in students, fix the 375px dashboard header overlap. Per the API below. | Antigravity | `antigravity/my-space-ui`, off `claude/my-space` | `src/app/dashboard/page.tsx`, new `src/app/welcome/page.tsx`, `src/app/page.tsx` / `src/components/Hero.tsx`, `src/context/LMSContext.tsx` | 2026-11-16 |
 | **Personalisation audit + My Space review** (done; 2 findings fixed): (1) walk the whole student journey (sign up → register → pay → confirmed → learn → feedback) at 375px and desktop, and list every spot that feels generic or impersonal (same for everyone, placeholder people/numbers, "Student" instead of their name, fake activity), with file:line and a one-line fix; (2) review `claude/my-space` for privacy (no other student's data, no meeting/lesson links before confirmation, staff behaviour) and the Lagos week/greeting edge cases; add tests in `backend/src/__tests__/` | Codex | `codex/my-space-review` | Read all; write `backend/src/__tests__/` + notes here | 2026-11-16 |
+
+### Numbers, devices and services brief (Antigravity)
+
+The owner wants the home page's numbers block (the two cards "4 Self-paced courses" and "24 Video lessons in catalogue", `src/components/home/HomeStatsSection.tsx`) replaced by one bigger section in the style of the LMS theme. The owner's reference came as three screenshots of one section, so build it as **three parts, in this order, in one component**, with **our colour palette, fonts and words**:
+
+**Part 1: numbers band over a photo**
+- A full-width band (about 300–360px tall) with a **background photo you generate** under a dark navy overlay (`#303654` at about 75–80%, so white text has at least 4.5:1 contrast), **fixed parallax off** (it's heavy on phones).
+- **Four big white numbers** (our display font), each with a short purple underline bar (`#AE54C6`) and a label under it. All of them come from the catalogue (`useLMS().courses` and each course's `stats`), never typed in:
+  1. Courses: the number of published courses ("Self-paced courses").
+  2. Video lessons: the sum of `stats.lessons` ("Video lessons").
+  3. Hours of lessons: the sum of `stats.totalMinutes` ÷ 60, rounded ("Hours of lessons").
+  4. Free preview lessons: the sum of `stats.previewLessons` ("Free preview lessons").
+- If confirmed learners (the sum of `stats.students`) reach **50 or more**, show "Learners enrolled" in place of "Free preview lessons". Below 50, leave it out (no inflated numbers).
+- Optional count-up animation when the band scrolls into view, **only without reduced motion**. The final numbers must be in the page from the start, for screen readers.
+- 4 across on desktop, 2×2 on tablets and phones.
+
+**Part 2: the site on every device**
+- A light section (`#FAF8FF`) showing **our real site** in three device frames drawn in CSS (a desktop monitor, a tablet and a phone, overlapping like the reference). Use the real screenshots Claude took of the live site: `public/images/devices/desktop.webp` (home), `tablet.webp` (catalogue), `phone.webp` (a course page). **Don't generate fake screens.** Don't draw any brand's logo on the devices (no Apple logo).
+- A **round purple badge** (`#AE54C6`, about 220px desktop, 150px phone) overlapping the top right of the desktop frame, like the theme's green circle: an icon, "LEARN TECH", a thin divider with "from", and "BEMS Institute". The whole badge is a link to `/courses` with the accessible name "Browse courses".
+- One short line under the devices: "Learn on your laptop, tablet or phone: your progress follows you."
+- On phones, show the desktop and phone frames only (keep it simple and fast). The screenshots are below the fold, so lazy-load them.
+
+**Part 3: "What you get with BEMS" (services grid)**
+- A centred heading with our purple underline bar, then **6 items in 3 columns** (2 on tablets, 1 on phones). Each has a small icon in our palette to the left of a title, then 2–3 lines of text. No cards, the same airy style as the reference. These are **different from the four in "Why learn with BEMS"**, so nothing repeats:
+  1. **Free preview lessons**: Watch real lessons from any course before you pay, no sign-in needed.
+  2. **Quizzes with instant review**: See the right answers and explanations as soon as you submit.
+  3. **Pay in full or in 3 parts**: Start with a deposit and pay the rest 30 and 60 days later, with a receipt for every payment.
+  4. **24/7 AI study buddy**: Ask questions about your lessons any time, day or night. (Link the title to `/ai`.)
+  5. **Points, badges and a leaderboard**: Earn XP and badges as you learn and see how you rank each month. (Link to `/leaderboard`.)
+  6. **A community of learners**: Join live sessions and the BEMS student community to learn alongside others. (Link to `/live`.)
+
+**Background photos to generate** (new ones, not reusing the hero or gallery images):
+- 1–2 images for the numbers band, saved as `public/images/stats/stats-bg-1.webp` (and `-2.webp` if you make a second for variety). About 1920×700 (wide), WebP, **under 150 KB**.
+- The same look as the rest of the site: a warm, bright, modern Nigerian learning setting, touches of our purple and navy. It sits under a dark overlay, so a calm, uncluttered scene works best (a study table with a laptop and notebook, a quiet lab corner at golden hour).
+- **Same rules as before**: no readable text, logos or brand names; no made-up data; nothing copied from the theme; people only illustrative, never captioned as BEMS students. Credit each image in `public/images/CREDITS.md`.
+
+Remove the old two-card block. Check at 375px, 768px and 1366px, with reduced motion on, and make sure `npm run build` passes.
 
 ### Course gallery brief (Antigravity)
 
