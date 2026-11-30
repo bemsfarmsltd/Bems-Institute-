@@ -48,7 +48,7 @@ Points (XP) and badges come only from real activity. The one formula (`lib/leade
 
 - `GET /api/lms/points/me` (signed in) → `{ points, badges }`. For staff accounts `points` is null and `badges` empty (show nothing).
   - `points`: `{ totalXp, monthXp, level, levelTitle, xpIntoLevel, xpForNextLevel, streakDays, hiddenFromLeaderboard, rank: { allTime: { rank, of } | null, thisMonth: { rank, of } | null }, rules: [{ key, label, points | null }], pointsPerLevel }`. `rank` is null when hidden or before any points.
-  - `badges`: every badge `{ id, title, description, icon, earned, earnedAt, isNew, progress: { current, target, percent } }`. `isNew` = earned but not yet celebrated; call the existing `POST /api/lms/badges/seen` after showing them (as the dashboard already does).
+  - `badges`: every badge `{ id, title, description, icon, earned, earnedAt, isNew, progress: { current, target, percent } }`. `isNew` = earned but not yet celebrated; call the existing `POST /api/lms/my-space/badges/seen` after showing them (as the dashboard already does).
 - `GET /api/lms/leaderboard?period=all|month` (signed in) → `{ leaderboard: [...], period, totalRanked }`. Top 50, plus your own row if you're further down. Each row: `{ rank, userId, name, track, xpPoints (for the period), totalXp, level, levelTitle, streakDays, badges (ids), badgeDetails: [{ id, title, icon }], badgesCount, isMe }`. Other students' names are shortened to "First L.", yours is shown in full. Ties share a rank. Students who opted out, and anyone with no points in the period, aren't listed.
 - `PATCH /api/lms/leaderboard/visibility` `{ hidden: boolean }` (students) → `{ hiddenFromLeaderboard }`.
 
