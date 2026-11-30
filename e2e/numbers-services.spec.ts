@@ -170,9 +170,9 @@ test("the six BEMS services show and their links open the right pages", async ({
   ).toBeVisible();
 
   const services = [
-    "Free preview lessons",
+    "Notes and bookmarks in every lesson",
     "Quizzes with instant review",
-    "Pay in full or in 3 parts",
+    "A portfolio to show employers",
     "24/7 AI study buddy",
     "Points, badges and a leaderboard",
     "A community of learners"
@@ -267,4 +267,19 @@ test("home showcase has no horizontal overflow at 375px, 768px, or 1366px", asyn
       `home page should fit a ${width}px viewport`
     ).toBeLessThanOrEqual(dimensions.viewport);
   }
+});
+
+// "How BEMS works" is a vertical timeline; the hero's "See how it works" and
+// "Compare prices" buttons jump to their sections.
+test("How BEMS works is a four-step timeline and the hero's section links land", async ({
+  page
+}) => {
+  await page.goto("/");
+  const timeline = page.locator("#how-it-works");
+  await expect(timeline.getByRole("heading", { name: "How BEMS works", exact: true })).toBeVisible();
+  for (const step of ["Step 01", "Step 02", "Step 03", "Step 04"]) {
+    await expect(timeline.getByText(step, { exact: true })).toBeVisible();
+  }
+  await expect(timeline.getByRole("listitem")).toHaveCount(4);
+  await expect(page.locator("#pricing")).toHaveCount(1);
 });

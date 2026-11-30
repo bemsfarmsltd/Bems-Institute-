@@ -4,11 +4,11 @@ import React from "react";
 import Link from "next/link";
 import Image from "next/image";
 import {
+  Bookmark,
   Bot,
+  Briefcase,
   CheckCircle2,
-  CreditCard,
   GraduationCap,
-  PlayCircle,
   Trophy,
   Users
 } from "lucide-react";
@@ -17,10 +17,10 @@ import { CountUp } from "@/components/CountUp";
 
 const SERVICES = [
   {
-    title: "Free preview lessons",
+    title: "Notes and bookmarks in every lesson",
     description:
-      "Watch real lessons from any course before you pay, no sign-in needed.",
-    Icon: PlayCircle,
+      "Write your own notes beside each lesson and bookmark the parts you want to come back to.",
+    Icon: Bookmark,
     iconColor: "text-[#AE54C6]",
     href: null
   },
@@ -33,10 +33,10 @@ const SERVICES = [
     href: null
   },
   {
-    title: "Pay in full or in 3 parts",
+    title: "A portfolio to show employers",
     description:
-      "Start with a deposit and pay the rest 30 and 60 days later, with a receipt for every payment.",
-    Icon: CreditCard,
+      "Turn your finished projects and certificates into a public portfolio page you can share.",
+    Icon: Briefcase,
     iconColor: "text-[#B45309]",
     href: null
   },
