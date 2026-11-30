@@ -76,8 +76,22 @@ export function HomeStatsSection() {
         c.modules.reduce((mSum, m) => mSum + m.lessons.length, 0)),
     0
   );
+  // Lesson length is "mm:ss" or "h:mm:ss"; used when the catalogue's stats
+  // aren't there (e.g. the built-in course list before the catalogue loads).
+  const lessonMinutes = (duration: string) => {
+    const parts = duration.split(":").map(Number);
+    if (parts.length < 2 || parts.length > 3 || parts.some((n) => !Number.isFinite(n))) return 0;
+    const [h, m, s] = parts.length === 3 ? parts : [0, parts[0], parts[1]];
+    return h * 60 + m + s / 60;
+  };
   const totalMinutes = courses.reduce(
-    (sum, c) => sum + (c.stats?.totalMinutes ?? 0),
+    (sum, c) =>
+      sum +
+      (c.stats?.totalMinutes ??
+        c.modules.reduce(
+          (mSum, m) => mSum + m.lessons.reduce((lSum, l) => lSum + lessonMinutes(l.duration || ""), 0),
+          0
+        )),
     0
   );
   const totalHours = Math.round(totalMinutes / 60);
