@@ -512,6 +512,39 @@ async function main() {
         source: "e2e"
       }
     });
+
+    // The four real BEMS courses (same ids and slugs as the live site), so
+    // pages built around them, like the home page course gallery, have
+    // something to show. No lessons: other tests use the E2E courses above.
+    const realCourses = [
+      { slug: "web-dev", title: "Web Development", badge: "Most Popular" },
+      { slug: "ai-automation", title: "AI & Automation", badge: "High Demand 2026" },
+      { slug: "product-design", title: "Product Design (UI/UX)", badge: "Creative Tech" },
+      { slug: "cybersecurity", title: "Cybersecurity", badge: "Critical Skill" }
+    ];
+    for (const c of realCourses) {
+      await prisma.course.upsert({
+        where: { slug: c.slug },
+        update: { title: c.title, badge: c.badge, status: "ACTIVE", isPublished: true },
+        create: {
+          id: c.slug,
+          slug: c.slug,
+          title: c.title,
+          badge: c.badge,
+          tutor: "E2E Tutor",
+          tutorRole: "Tutor",
+          tagline: `${c.title} (seeded for browser tests).`,
+          duration: "Self-paced",
+          level: "Beginner",
+          priceFull: 1000,
+          priceParts: 1000,
+          deposit: 1000,
+          finalProject: "E2E test project",
+          status: "ACTIVE",
+          isPublished: true
+        }
+      });
+    }
   } finally {
     await prisma.$disconnect();
   }
