@@ -42,6 +42,13 @@ test.beforeEach(async ({ page }) => {
   pageErrors = [];
   serverErrors = [];
   watchPage(page);
+  // A first visit opens the "Academy Tour", whose overlay covers the page;
+  // these tests are about the carousel, so start as a returning visitor.
+  await page.addInitScript(() => {
+    for (const key of ["home", "subscriptions", "course-detail", "dashboard"]) {
+      window.localStorage.setItem(`bems_tour_seen_${key}`, "1");
+    }
+  });
   await cleanTestSlides();
 });
 

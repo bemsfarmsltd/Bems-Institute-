@@ -183,7 +183,7 @@ test("the new home page is usable at the configured phone and desktop viewports"
 
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { name: /Learn in Umuahia, Earn Anywhere\./ })
+    page.getByRole("heading", { name: /Learn in Umuahia, earn anywhere/i, level: 1 })
   ).toBeVisible();
   await expect(page.getByRole("searchbox", { name: "Search courses" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Browse courses" })).toBeVisible();

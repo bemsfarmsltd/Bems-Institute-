@@ -167,7 +167,7 @@ export function AdminHeroSlidesPanel() {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 min-w-0">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h3 className="text-base font-extrabold text-[#1D2026]">Home page slides</h3>

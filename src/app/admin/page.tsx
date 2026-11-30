@@ -4921,7 +4921,7 @@ function AdminDashboardContent() {
                 </div>
 
                 {/* Right Settings Content Column */}
-                <div className="lg:col-span-9">
+                <div className="lg:col-span-9 min-w-0">
                   {settingsSubTab === "general" && (
                     /* Sub-Tab 1: General Settings + Read-Only Integrations */
                     <div className="space-y-6">
