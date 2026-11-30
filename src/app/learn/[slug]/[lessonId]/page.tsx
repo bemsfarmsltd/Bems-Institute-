@@ -607,7 +607,10 @@ export default function LessonViewPage({
                     {isCompleted ? (
                       <>
                         <CheckCircle2 className="w-4 h-4 mr-1.5 text-emerald-600" />
-                        Completed
+                        <span>Completed</span>
+                        <span className="ml-1.5 px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">
+                          +15 XP
+                        </span>
                       </>
                     ) : (
                       <>

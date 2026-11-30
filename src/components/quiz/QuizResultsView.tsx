@@ -78,6 +78,9 @@ export function QuizResultsView({
           </div>
 
           <div className="flex flex-wrap gap-2 text-xs font-bold">
+            <span className="px-3 py-1.5 rounded-xl bg-[#F7EDF9] border border-[#E5C8ED] text-[#AE54C6]">
+              +{result.score} XP (best attempt)
+            </span>
             <span className="px-3 py-1.5 rounded-xl bg-[#FAF8FF] border border-[#F1E2F5] text-[#303654]">
               <Award className="w-3.5 h-3.5 inline mr-1 text-[#AE54C6]" />
               {result.pointsEarned} / {result.pointsPossible} pts (pass {result.passingScore}%)

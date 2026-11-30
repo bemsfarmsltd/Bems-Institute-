@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { useLMS } from "@/context/LMSContext";
+import { apiFetch } from "@/lib/api-client";
 import { Button } from "./ui/button";
 import { NotificationBell } from "./NotificationBell";
 import { UserAvatar } from "./UserAvatar";
@@ -61,6 +62,27 @@ export function Navbar() {
       : "/dashboard");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [navSearch, setNavSearch] = useState("");
+  const [navPoints, setNavPoints] = useState<{ totalXp: number; level: number } | null>(null);
+
+  React.useEffect(() => {
+    if (!isHydrated || user?.role !== "STUDENT") {
+      setNavPoints(null);
+      return;
+    }
+    let cancelled = false;
+    apiFetch("/api/lms/points/me")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data?.points) return;
+        setNavPoints({ totalXp: data.points.totalXp, level: data.points.level });
+      })
+      .catch(() => {
+        // ignore
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isHydrated, user?.id, user?.role]);
 
   const handleLogout = async () => {
     await logout();
@@ -440,6 +462,18 @@ export function Navbar() {
                       </React.Fragment>
                     ))}
                   </div>
+                )}
+                {user.role === "STUDENT" && navPoints && (
+                  <Link
+                    href="/dashboard#your-progress"
+                    className="m-press inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#F7EDF9] border border-[#E5C8ED] text-[11px] font-extrabold text-[#303654] hover:border-[#AE54C6] shrink-0"
+                    title="Your XP and level"
+                  >
+                    <span aria-hidden="true">⚡</span>
+                    <span>
+                      {navPoints.totalXp} XP · Lv {navPoints.level}
+                    </span>
+                  </Link>
                 )}
                 <NotificationBell />
                 <div className="hidden sm:flex items-center gap-2 pl-1">
