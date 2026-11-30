@@ -423,7 +423,7 @@ export async function getMySpace(user: { id: string; role: string }, now: Date =
       certificates: certificates.length
     };
     await awardBadges(user.id, stats);
-    badges = await listBadges(user.id);
+    badges = await listBadges(user.id, stats);
   }
 
   return {

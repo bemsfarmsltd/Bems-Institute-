@@ -921,6 +921,8 @@ model LearningProfile {
   // made the setup look answered when it wasn't).
   experienceLevel String?
   learningStreak  Int       @default(0)
+  // The student chose not to appear on the leaderboard (others never see them).
+  leaderboardOptOut Boolean @default(false)
   lastActiveAt    DateTime?
   // "My Space" welcome answers (GET/PATCH /api/lms/my-space). Private to
   // the student and staff; unlike Enrollment.goalStatement (the public

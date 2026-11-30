@@ -10,7 +10,7 @@ import {
   touchLearningStreak
 } from "@/lib/learning-engine";
 import { createNotification, notifyStaff, formatRelativeTime } from "@/lib/notifications";
-import { computeLeaderboard } from "@/lib/leaderboard";
+import { computeLeaderboard, myPoints } from "@/lib/leaderboard";
 import { ensurePlacementSeeking } from "@/lib/job-placements";
 import { sendWhatsAppMessage } from "@/lib/twilio";
 import { checkUsageQuota, recordAttempt, rateLimitMessage } from "@/lib/rate-limit";
@@ -82,16 +82,47 @@ router.get("/catalog", async (req, res) => {
   });
 });
 
-// Auth required, any role: real XP/rank computed from every student's actual
-// completed lessons, quiz scores, certificates, and streak — see
-// computeLeaderboard for the (documented, intentionally simple) formula.
+// Auth required, any role: points and ranks from real activity (see
+// lib/leaderboard.ts). ?period=month for this Lagos month, else all time.
+// Top 50, plus your own row if you're further down. Others' names are
+// shortened to "First L."; students who opted out aren't listed.
 router.get("/leaderboard", async (req, res) => {
   const session = await getSessionUser(req);
   if (!session) {
     return res.status(401).json({ error: "Not authenticated." });
   }
-  const leaderboard = await computeLeaderboard(session.id);
-  return res.json({ leaderboard });
+  const period = req.query.period === "month" ? "month" : "all";
+  const all = await computeLeaderboard(session.id, period);
+  const top = all.slice(0, 50);
+  const me = all.find((r) => r.isMe);
+  const leaderboard = me && !top.includes(me) ? [...top, me] : top;
+  return res.json({ leaderboard, period, totalRanked: all.length });
+});
+
+// The signed-in student's points, level, ranks and badges (with progress
+// towards the ones not earned yet). Null points for staff accounts.
+router.get("/points/me", async (req, res) => {
+  const session = await getSessionUser(req);
+  if (!session) {
+    return res.status(401).json({ error: "Not authenticated." });
+  }
+  const points = await myPoints(session.id);
+  if (!points) return res.json({ points: null, badges: [] });
+  const space = await getMySpace({ id: session.id, role: session.role });
+  return res.json({ points, badges: space.badges });
+});
+
+// Show or hide yourself on the leaderboard: { hidden: boolean }.
+router.patch("/leaderboard/visibility", async (req, res) => {
+  const session = await getSessionUser(req);
+  if (!session) {
+    return res.status(401).json({ error: "Not authenticated." });
+  }
+  if (session.role !== "STUDENT") return res.status(400).json({ error: "Only students appear on the leaderboard." });
+  if (typeof req.body?.hidden !== "boolean") return res.status(400).json({ error: "hidden must be true or false." });
+  const hidden = req.body.hidden as boolean;
+  await prisma.learningProfile.upsert({ where: { userId: session.id }, update: { leaderboardOptOut: hidden }, create: { userId: session.id, leaderboardOptOut: hidden } });
+  return res.json({ hiddenFromLeaderboard: hidden });
 });
 
 // Auth required: the current user's own enrollment/progress/quiz state, plus
