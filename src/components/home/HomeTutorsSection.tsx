@@ -91,7 +91,7 @@ export function HomeTutorsSection() {
                       src={t.photoUrl}
                       alt={`Photo of ${t.name}`}
                       loading="lazy"
-                      className="w-full h-full object-cover object-top"
+                      className="w-full h-full object-cover object-center"
                     />
                   ) : (
                     <div aria-hidden="true" className="w-full h-full flex items-center justify-center">
