@@ -283,3 +283,27 @@ test("How BEMS works is a four-step timeline and the hero's section links land",
   await expect(timeline.getByRole("listitem")).toHaveCount(4);
   await expect(page.locator("#pricing")).toHaveCount(1);
 });
+
+test("Course Faculty cards show each tutor with a working course link", async ({
+  page
+}) => {
+  await page.goto("/");
+  const faculty = page.getByRole("region", { name: "Learn from practising tutors", exact: true });
+  await expect(faculty.getByText("Course Faculty", { exact: true })).toBeVisible();
+
+  // The seeded courses share one tutor, so they appear on one card.
+  const card = faculty.getByRole("listitem").filter({
+    has: page.getByRole("heading", { name: "E2E Tutor", exact: true })
+  });
+  await expect(card).toHaveCount(1);
+  await expect(card.getByText("BEMS faculty", { exact: true })).toBeAttached();
+  // No photo set in the seed, so the card shows initials rather than an image.
+  await expect(card.getByRole("img")).toHaveCount(0);
+
+  const open = card.getByRole("link", { name: /^See E2E Tutor's course: / });
+  await expect(open).toBeVisible();
+  const href = await open.getAttribute("href");
+  expect(href).toMatch(/^\/courses\/[\w-]+$/);
+  await open.click();
+  await expect(page).toHaveURL(new RegExp(`${href}$`));
+});

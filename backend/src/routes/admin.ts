@@ -815,7 +815,19 @@ router.patch("/courses/:id", async (req, res) => {
     return res.status(403).json({ error: "You don't have access to this." });
   }
   const body = req.body ?? {};
-  const data: Record<string, string | number> = {};
+  const data: Record<string, string | number | null> = {};
+  // The tutor's photo for the home page: a path on this site or an https
+  // link; empty removes it.
+  if (body.tutorPhotoUrl !== undefined) {
+    const value = typeof body.tutorPhotoUrl === "string" ? body.tutorPhotoUrl.trim() : "";
+    if (value.length > 500) return res.status(400).json({ error: "tutorPhotoUrl must be 500 characters or fewer." });
+    let ok = !value || (value.startsWith("/") && !value.startsWith("//"));
+    if (!ok) {
+      try { ok = new URL(value).protocol === "https:"; } catch { ok = false; }
+    }
+    if (!ok) return res.status(400).json({ error: "tutorPhotoUrl must be a path on this site (starting with /) or a full https:// link." });
+    data.tutorPhotoUrl = value || null;
+  }
   for (const [key, max] of Object.entries(COURSE_TEXT_FIELDS)) {
     if (body[key] === undefined) continue;
     const value = typeof body[key] === "string" ? body[key].trim() : "";

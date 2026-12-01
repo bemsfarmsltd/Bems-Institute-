@@ -71,6 +71,7 @@ export interface LMSCourse {
   badge: string;
   tutor: string;
   tutorRole: string;
+  tutorPhotoUrl?: string | null;
   tutorAvatar?: string;
   schedule: string;
   duration: string;
@@ -384,6 +385,7 @@ export interface AdminCourse {
   badge: string;
   tutor: string;
   tutorRole: string;
+  tutorPhotoUrl?: string | null;
   priceFull: number;
   priceParts: number;
   deposit: number;
