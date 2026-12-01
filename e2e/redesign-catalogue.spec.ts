@@ -220,6 +220,6 @@ test("the catalogue switches between list and grid and remembers the choice", as
   await openFiltersIfCollapsed(page);
   await page.getByRole("checkbox", { name: "E2E Tutor", exact: true }).check();
   await closeFiltersIfPanel(page);
-  await expect(page.getByText(/^Showing d+ of d+ courses?$/)).toBeVisible();
+  await expect(page.getByText(/^Showing \d+ of \d+ courses?$/)).toBeVisible();
   await expect(page.getByRole("link", { name: COURSE_TITLE, exact: true })).toBeVisible();
 });
