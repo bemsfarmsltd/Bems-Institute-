@@ -154,7 +154,7 @@ test("home numbers match the catalogue and Browse courses opens the catalogue", 
   await page.waitForURL((url) => url.pathname === "/courses");
   await expect(
     page.getByRole("heading", {
-      name: "What do you want to learn?",
+      name: "All Courses",
       exact: true
     })
   ).toBeVisible();
