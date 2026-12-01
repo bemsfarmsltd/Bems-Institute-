@@ -755,10 +755,17 @@ router.get("/reviews", async (req, res) => {
   });
 
   const average = reviews.length > 0 ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length : 0;
+  // How many reviews gave each star rating, for the course page's breakdown.
+  const distribution: Record<"1" | "2" | "3" | "4" | "5", number> = { "1": 0, "2": 0, "3": 0, "4": 0, "5": 0 };
+  for (const r of reviews) {
+    const key = String(r.rating) as keyof typeof distribution;
+    if (key in distribution) distribution[key] += 1;
+  }
 
   return res.json({
     average: Math.round(average * 10) / 10,
     count: reviews.length,
+    distribution,
     reviews: reviews.map((r) => ({
       id: r.id,
       userId: r.userId,

@@ -98,6 +98,21 @@ async function main() {
       }
     });
 
+    const lockedModule = await prisma.module.upsert({
+      where: { id: "e2e-test-locked-module" },
+      update: {
+        title: "E2E Locked Module",
+        order: 2,
+        courseId: course.id
+      },
+      create: {
+        id: "e2e-test-locked-module",
+        title: "E2E Locked Module",
+        order: 2,
+        courseId: course.id
+      }
+    });
+
     await prisma.lesson.upsert({
       where: { id: "e2e-test-free-preview" },
       update: {
@@ -131,9 +146,9 @@ async function main() {
         description: "A locked lesson used to verify catalogue and lesson access.",
         videoUrl: "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4",
         duration: "45:00",
-        order: 2,
+        order: 1,
         isFreePreview: false,
-        moduleId: previewModule.id
+        moduleId: lockedModule.id
       },
       create: {
         id: "e2e-test-locked-lesson",
@@ -142,9 +157,9 @@ async function main() {
         description: "A locked lesson used to verify catalogue and lesson access.",
         videoUrl: "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4",
         duration: "45:00",
-        order: 2,
+        order: 1,
         isFreePreview: false,
-        moduleId: previewModule.id
+        moduleId: lockedModule.id
       }
     });
 
