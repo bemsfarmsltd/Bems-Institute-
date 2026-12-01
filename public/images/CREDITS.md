@@ -24,3 +24,11 @@ All photos below are licensed free for commercial use (no attribution required) 
 | `gallery/cybersecurity-2.webp` | Side-angle view of a person inspecting abstract network activity graphs and log strips across two monitors | AI-generated | — | AI-generated with Antigravity image-generator, 2026-11-30, illustrative | 1200×900 WebP |
 | `stats/stats-bg-1.webp` | Calm sunlit study lounge with an unbranded laptop and navy notebook on a wooden desk at golden hour | AI-generated | — | AI-generated with Antigravity image-generator, 2026-11-30, illustrative | 1920×700 WebP |
 | `pricing/pricing-bg.webp` | Low-angle view of a warm creative coworking lounge with oak slat panels, deep navy lounge chairs, subtle purple accents, and soft pendant bokeh lights | AI-generated | — | AI-generated with Antigravity image-generator, 2026-11-30, illustrative | 1920×1100 WebP |
+
+## Real BEMS photos
+
+Supplied by the person shown, for use on this site. Remove on their request.
+
+| File | Who | Supplied | Size |
+|---|---|---|---|
+| `tutors/victor.webp` | Mr. Victor, Web Development tutor | Sent by him to the owner for the faculty section, 2026-12-01 (square crop, metadata removed) | 51.9 KB |
