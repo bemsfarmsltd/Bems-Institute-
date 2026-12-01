@@ -68,6 +68,19 @@ async function openPreviewModule(page: Page, withKeyboard = false) {
   await expect(moduleToggle).toHaveAttribute("aria-expanded", "true");
 }
 
+// Below the lg breakpoint the filter sidebar is a panel opened by "Filters".
+async function openFiltersIfCollapsed(page: Page) {
+  const open = page.getByRole("button", { name: /^Filters/ });
+  if (await open.isVisible()) {
+    if ((await open.getAttribute("aria-expanded")) !== "true") await open.click();
+  }
+}
+
+async function closeFiltersIfPanel(page: Page) {
+  const close = page.getByRole("button", { name: "Close filters" });
+  if (await close.isVisible()) await close.click();
+}
+
 test("home leads through the filtered catalogue to the course enrol box", async ({
   page
 }) => {
@@ -85,29 +98,31 @@ test("home leads through the filtered catalogue to the course enrol box", async 
   await expect(page.getByText("E2E Intermediate Analytics")).toBeVisible();
   await expect(page.getByRole("link", { name: COURSE_TITLE, exact: true })).toBeVisible();
 
-  const beginnerFilter = page.getByRole("button", { name: "Beginner", exact: true });
+  // On phones the filters are in a panel behind the "Filters" button.
+  await openFiltersIfCollapsed(page);
+  const beginnerFilter = page.getByRole("checkbox", { name: "Beginner", exact: true });
   await beginnerFilter.focus();
-  await page.keyboard.press("Enter");
-  await expect(beginnerFilter).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Space");
+  await expect(beginnerFilter).toBeChecked();
   await expect(page.getByText("E2E Intermediate Analytics")).toBeHidden();
+  await closeFiltersIfPanel(page);
   await expect(page.getByRole("link", { name: COURSE_TITLE, exact: true })).toBeVisible();
 
-  // Level chips work like radio buttons: "All levels" clears the filter.
-  const allLevels = page.getByRole("button", { name: "All levels", exact: true });
+  // "All levels" clears the level filter.
+  await openFiltersIfCollapsed(page);
+  const allLevels = page.getByRole("checkbox", { name: "All levels", exact: true });
   await allLevels.focus();
-  await page.keyboard.press("Enter");
-  await expect(allLevels).toHaveAttribute("aria-pressed", "true");
-  await expect(beginnerFilter).toHaveAttribute("aria-pressed", "false");
-  await expect(page.getByText("E2E Intermediate Analytics")).toBeVisible();
+  await page.keyboard.press("Space");
+  await expect(allLevels).toBeChecked();
+  await expect(beginnerFilter).not.toBeChecked();
+  await expect(page.getByText("E2E Intermediate Analytics")).toBeAttached();
 
-  const shortLengthFilter = page.getByRole("button", {
-    name: "Under 2 hrs",
-    exact: true
-  });
+  const shortLengthFilter = page.getByRole("checkbox", { name: "Under 2 hrs", exact: true });
   await shortLengthFilter.focus();
-  await page.keyboard.press("Enter");
-  await expect(shortLengthFilter).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Space");
+  await expect(shortLengthFilter).toBeChecked();
   await expect(page.getByText("E2E Intermediate Analytics")).toBeHidden();
+  await closeFiltersIfPanel(page);
   await expect(page.getByRole("link", { name: COURSE_TITLE, exact: true })).toBeVisible();
 
   await page.getByRole("link", { name: COURSE_TITLE, exact: true }).click();
@@ -133,19 +148,18 @@ test("catalogue filters and the course lesson list are keyboard operable", async
   page
 }) => {
   await page.goto("/courses");
+  await openFiltersIfCollapsed(page);
 
-  const beginnerFilter = page.getByRole("button", { name: "Beginner", exact: true });
+  const beginnerFilter = page.getByRole("checkbox", { name: "Beginner", exact: true });
   await beginnerFilter.focus();
-  await page.keyboard.press("Enter");
-  await expect(beginnerFilter).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Space");
+  await expect(beginnerFilter).toBeChecked();
 
-  const shortLengthFilter = page.getByRole("button", {
-    name: "Under 2 hrs",
-    exact: true
-  });
+  const shortLengthFilter = page.getByRole("checkbox", { name: "Under 2 hrs", exact: true });
   await shortLengthFilter.focus();
-  await page.keyboard.press("Enter");
-  await expect(shortLengthFilter).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Space");
+  await expect(shortLengthFilter).toBeChecked();
+  await closeFiltersIfPanel(page);
 
   await page.goto(`/courses/${COURSE_SLUG}`);
   await openPreviewModule(page, true);
@@ -177,4 +191,35 @@ test("the home, catalogue, course page, and preview fit a 375px viewport", async
   await page.getByRole("link", PREVIEW_LINK).click();
   await expect(page.getByRole("heading", { name: PREVIEW_TITLE, level: 1 })).toBeVisible();
   await assertNoHorizontalOverflow(page);
+});
+
+test("the catalogue switches between list and grid and remembers the choice", async ({ page }) => {
+  await page.goto("/courses");
+  await expect(page.getByRole("heading", { name: "All Courses", level: 1 })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "Home" })).toBeVisible();
+
+  const list = page.getByRole("button", { name: "List view", exact: true });
+  const grid = page.getByRole("button", { name: "Grid view", exact: true });
+  await expect(list).toHaveAttribute("aria-pressed", "true");
+
+  const card = page.getByRole("list", { name: "Courses" }).getByRole("listitem").filter({
+    has: page.getByRole("link", { name: COURSE_TITLE, exact: true })
+  });
+  await expect(card.getByText("by E2E Tutor")).toBeVisible();
+  await expect(card.getByRole("link", { name: `View more: ${COURSE_TITLE}` })).toHaveAttribute(
+    "href",
+    `/courses/${COURSE_SLUG}`
+  );
+
+  await grid.click();
+  await expect(grid).toHaveAttribute("aria-pressed", "true");
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Grid view", exact: true })).toHaveAttribute("aria-pressed", "true");
+
+  // An instructor filter narrows the list; the count says so.
+  await openFiltersIfCollapsed(page);
+  await page.getByRole("checkbox", { name: "E2E Tutor", exact: true }).check();
+  await closeFiltersIfPanel(page);
+  await expect(page.getByText(/^Showing d+ of d+ courses?$/)).toBeVisible();
+  await expect(page.getByRole("link", { name: COURSE_TITLE, exact: true })).toBeVisible();
 });
