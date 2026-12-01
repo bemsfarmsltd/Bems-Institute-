@@ -14,6 +14,7 @@ export interface EditableAdminCourse {
   badge: string;
   tutor: string;
   tutorRole: string;
+  tutorPhotoUrl?: string | null;
   tagline?: string;
   level?: CourseLevel;
   duration?: string;
@@ -48,6 +49,7 @@ export function AdminCourseEditorModal({
   );
   const [tutor, setTutor] = useState(course.tutor);
   const [tutorRole, setTutorRole] = useState(course.tutorRole);
+  const [tutorPhotoUrl, setTutorPhotoUrl] = useState(course.tutorPhotoUrl ?? "");
   const [duration, setDuration] = useState(course.duration ?? catalogCourse?.duration ?? "");
   const [schedule, setSchedule] = useState(course.schedule);
   const [delivery, setDelivery] = useState(course.delivery);
@@ -89,6 +91,7 @@ export function AdminCourseEditorModal({
           level,
           tutor,
           tutorRole,
+          tutorPhotoUrl,
           duration,
           schedule,
           delivery,
@@ -246,6 +249,25 @@ export function AdminCourseEditorModal({
                 onChange={(e) => setTutorRole(e.target.value)}
                 className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm"
               />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label htmlFor="edit-course-tutor-photo" className="block text-xs font-bold text-[#645F80] mb-1">
+                Tutor photo link
+              </label>
+              <input
+                id="edit-course-tutor-photo"
+                type="text"
+                inputMode="url"
+                placeholder="/images/tutors/name.webp or https://…"
+                aria-describedby="edit-course-tutor-photo-help"
+                value={tutorPhotoUrl}
+                onChange={(e) => setTutorPhotoUrl(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm"
+              />
+              <p id="edit-course-tutor-photo-help" className="mt-1 text-[11px] text-[#645F80]">
+                Shown on the home page faculty cards. Use a real photo of this tutor, with their consent. Leave empty to show their initials.
+              </p>
             </div>
 
             <div>

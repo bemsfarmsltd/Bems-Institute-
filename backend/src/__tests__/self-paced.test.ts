@@ -92,6 +92,21 @@ describe("editing course details and previews", () => {
     expect(event?.details).toMatchObject({ fields: ["tagline", "level", "priceFull"], before: { priceFull: 50000 }, after: { priceFull: 55000 } });
   });
 
+  it("lets admins set or clear the tutor's photo, shown in the catalogue", async () => {
+    const admin = await createTestAdmin("sp-photo-admin");
+    for (const bad of ["javascript:alert(1)", "http://example.com/a.jpg", "//evil.example/a.jpg", "photo.jpg", "/" + "a".repeat(500)]) {
+      expect((await admin.agent.patch(`/api/admin/courses/${courseId}`, { tutorPhotoUrl: bad })).status).toBe(400);
+    }
+    const set = await admin.agent.patch(`/api/admin/courses/${courseId}`, { tutorPhotoUrl: " /images/tutors/victor.webp " });
+    expect(set.status).toBe(200);
+    expect(set.body.course.tutorPhotoUrl).toBe("/images/tutors/victor.webp");
+    const catalog = await new SessionAgent().get("/api/lms/catalog");
+    expect(catalog.body.courses.find((x: { slug: string }) => x.slug === SLUG).tutorPhotoUrl).toBe("/images/tutors/victor.webp");
+    expect((await admin.agent.patch(`/api/admin/courses/${courseId}`, { tutorPhotoUrl: "https://res.cloudinary.com/x/t.jpg" })).body.course.tutorPhotoUrl).toBe("https://res.cloudinary.com/x/t.jpg");
+    const cleared = await admin.agent.patch(`/api/admin/courses/${courseId}`, { tutorPhotoUrl: "" });
+    expect(cleared.body.course.tutorPhotoUrl).toBeNull();
+  });
+
   it("lets admins choose free preview lessons", async () => {
     const admin = await createTestAdmin("sp-preview-admin");
     const finance = await staff("sp-preview-finance", "FINANCE");

@@ -401,6 +401,9 @@ model Course {
   badge        String        @default("")
   tutor        String
   tutorRole    String
+  // Optional photo of the tutor for the home page faculty cards: a path on
+  // this site or an https link. Only a real photo of that tutor, with consent.
+  tutorPhotoUrl String?
   schedule     String        @default("")
   duration     String        @default("")
   delivery     String        @default("")
