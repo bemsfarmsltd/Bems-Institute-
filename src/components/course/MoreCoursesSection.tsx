@@ -1,11 +1,11 @@
 "use client";
 
-import React from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { Star } from "lucide-react";
 import { useLMS } from "@/context/LMSContext";
 import { getCourseCover } from "@/lib/course-covers";
+import { formatCourseHours } from "@/components/CourseCard";
 import type { LMSCourse } from "@/types/lms";
 
 export function MoreCoursesSection({ course }: { course: LMSCourse }) {
@@ -38,13 +38,8 @@ export function MoreCoursesSection({ course }: { course: LMSCourse }) {
             const lessonCount =
               item.stats?.lessons ??
               item.modules.reduce((sum, m) => sum + m.lessons.length, 0);
-            const totalMinutes = item.stats?.totalMinutes ?? 0;
-            const hoursLabel =
-              totalMinutes >= 60
-                ? `${Math.round(totalMinutes / 60)}h`
-                : totalMinutes > 0
-                  ? `${totalMinutes}m`
-                  : item.duration;
+            // Same hours wording as the course cards and course page.
+            const hoursLabel = formatCourseHours(item.stats?.totalMinutes, item.duration);
             const levelLabel = item.level ?? "Beginner";
             const ratingCount = item.stats?.rating?.count ?? 0;
             const ratingAverage = item.stats?.rating?.average ?? null;
