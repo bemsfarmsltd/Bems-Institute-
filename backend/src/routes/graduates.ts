@@ -22,7 +22,7 @@ function fieldLengthError(headline?: string, company?: string | null, quote?: st
 router.get("/", async (_req, res) => {
   const outcomes = await prisma.graduateOutcome.findMany({
     where: { published: true },
-    include: { user: { select: { name: true } }, course: { select: { title: true } } },
+    include: { user: { select: { name: true } }, course: { select: { title: true, slug: true } } },
     orderBy: [{ featured: "desc" }, { createdAt: "desc" }]
   });
 
@@ -30,6 +30,8 @@ router.get("/", async (_req, res) => {
     outcomes: outcomes.map((o) => ({
       id: o.id,
       name: o.user.name,
+      courseId: o.courseId,
+      courseSlug: o.course.slug,
       courseTitle: o.course.title,
       headline: o.headline,
       company: o.company,
