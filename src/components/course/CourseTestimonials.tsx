@@ -150,6 +150,8 @@ export function CourseTestimonials({ courseId }: { courseId: string }) {
 
                 <div className="flex items-center gap-3 pt-3 border-t border-slate-100">
                   {item.photoUrl ? (
+                    // An admin-entered link that may be on any host, so a plain <img>.
+                    // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={item.photoUrl}
                       alt={item.name}
