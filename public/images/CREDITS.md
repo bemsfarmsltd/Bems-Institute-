@@ -24,6 +24,10 @@ All photos below are licensed free for commercial use (no attribution required) 
 | `gallery/cybersecurity-2.webp` | Side-angle view of a person inspecting abstract network activity graphs and log strips across two monitors | AI-generated | — | AI-generated with Antigravity image-generator, 2026-11-30, illustrative | 1200×900 WebP |
 | `stats/stats-bg-1.webp` | Calm sunlit study lounge with an unbranded laptop and navy notebook on a wooden desk at golden hour | AI-generated | — | AI-generated with Antigravity image-generator, 2026-11-30, illustrative | 1920×700 WebP |
 | `pricing/pricing-bg.webp` | Low-angle view of a warm creative coworking lounge with oak slat panels, deep navy lounge chairs, subtle purple accents, and soft pendant bokeh lights | AI-generated | — | AI-generated with Antigravity image-generator, 2026-11-30, illustrative | 1920×1100 WebP |
+| `courses/web-dev.webp` | Two people standing beside a wall-mounted display showing an abstract code panel and geometric website layout | AI-generated | — | AI-generated with Antigravity image-generator, 2026-12-01, illustrative | 1200×750 WebP |
+| `courses/ai-automation.webp` | Person seated in a navy armchair using a tablet displaying an abstract AI automation flow and chatbot orbs | AI-generated | — | AI-generated with Antigravity image-generator, 2026-12-01, illustrative | 1200×750 WebP |
+| `courses/product-design.webp` | Designer arranging pastel purple and yellow sticky notes and abstract wireframe cards on a studio pinboard | AI-generated | — | AI-generated with Antigravity image-generator, 2026-12-01, illustrative | 1200×750 WebP |
+| `courses/cybersecurity.webp` | Person seated at a studio counter with a curved monitor displaying a glowing purple shield and padlock motif | AI-generated | — | AI-generated with Antigravity image-generator, 2026-12-01, illustrative | 1200×750 WebP |
 
 ## Real BEMS photos
 
