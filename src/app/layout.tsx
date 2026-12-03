@@ -68,7 +68,8 @@ export default function RootLayout({
                 window.addEventListener('load', function() {
                   navigator.serviceWorker.register('/sw.js').then(
                     function(registration) {
-                      console.log('BEMS PWA ServiceWorker registered with scope: ', registration.scope);
+                      // Some browsers and privacy settings block service workers and resolve with nothing.
+                      if (registration) console.log('BEMS PWA ServiceWorker registered with scope: ', registration.scope);
                     },
                     function(err) {
                       console.log('BEMS PWA ServiceWorker registration failed: ', err);
