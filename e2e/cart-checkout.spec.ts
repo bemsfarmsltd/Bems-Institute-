@@ -178,7 +178,7 @@ test("flyer subscription links retain their plan and attribution; bare subscript
   );
   await page.waitForURL((url) => url.pathname === "/checkout");
   await expect(page.getByRole("heading", { name: "Checkout" })).toBeVisible();
-  await expect(page.getByText(TEST_COURSE.title, { exact: true })).toBeVisible();
+  await expect(page.locator("main").getByText(TEST_COURSE.title, { exact: true })).toBeVisible();
   await expect(page.getByText(/3 parts: .* today, .* in all/)).toBeVisible();
   await expect
     .poll(() =>
@@ -234,8 +234,8 @@ test("cart adds two courses, changes the due-today total, removes a course, and 
   ).toBeVisible();
 
   await page.reload();
-  await expect(page.getByText(COURSE_A.title, { exact: true })).toBeVisible();
-  await expect(page.getByText(COURSE_B.title, { exact: true })).toHaveCount(0);
+  await expect(page.locator("main").getByText(COURSE_A.title, { exact: true })).toBeVisible();
+  await expect(page.locator("main").getByText(COURSE_B.title, { exact: true })).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: /3 parts: .* today, .* in all/ })
   ).toHaveAttribute("aria-pressed", "true");
@@ -247,8 +247,8 @@ test("visitor checkout keeps its cart after signing in", async ({ page }) => {
   await addCourseToCart(page, COURSE_B);
   await page.goto("/checkout");
   await expect(page.getByText("Sign in to pay", { exact: true })).toBeVisible();
-  await expect(page.getByText(COURSE_A.title, { exact: true })).toBeVisible();
-  await expect(page.getByText(COURSE_B.title, { exact: true })).toBeVisible();
+  await expect(page.locator("main").getByText(COURSE_A.title, { exact: true })).toBeVisible();
+  await expect(page.locator("main").getByText(COURSE_B.title, { exact: true })).toBeVisible();
 
   await page
     .locator("main")
@@ -262,8 +262,8 @@ test("visitor checkout keeps its cart after signing in", async ({ page }) => {
   await page.getByLabel("Password *", { exact: true }).fill(E2E_PASSWORD);
   await page.getByRole("button", { name: "Login", exact: true }).click();
   await page.waitForURL((url) => url.pathname === "/checkout");
-  await expect(page.getByText(COURSE_A.title, { exact: true })).toBeVisible();
-  await expect(page.getByText(COURSE_B.title, { exact: true })).toBeVisible();
+  await expect(page.locator("main").getByText(COURSE_A.title, { exact: true })).toBeVisible();
+  await expect(page.locator("main").getByText(COURSE_B.title, { exact: true })).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Cart, 2 courses", exact: true })
   ).toBeVisible();
@@ -315,8 +315,8 @@ test("signed-in student places one two-course bank-transfer order", async ({
   await expect(
     page.getByRole("heading", { name: "Order complete", exact: true })
   ).toBeVisible();
-  await expect(page.getByText(COURSE_A.title, { exact: true })).toBeVisible();
-  await expect(page.getByText(COURSE_B.title, { exact: true })).toBeVisible();
+  await expect(page.locator("main").getByText(COURSE_A.title, { exact: true })).toBeVisible();
+  await expect(page.locator("main").getByText(COURSE_B.title, { exact: true })).toBeVisible();
   await expect(page.getByText(`Ref: ${reference}`, { exact: true })).toBeVisible();
   await expect(
     page.getByText(/Admissions will match your bank transfer first/)
@@ -367,8 +367,8 @@ test("card checkout sends both courses and plans to Paystack without completing 
   await addCourseToCart(page, COURSE_A);
   await addCourseToCart(page, COURSE_B);
   await page
-    .locator("main")
     .getByRole("link", { name: "Cart, 2 courses", exact: true })
+    .first()
     .click();
   const webDevLine = page
     .locator("main")

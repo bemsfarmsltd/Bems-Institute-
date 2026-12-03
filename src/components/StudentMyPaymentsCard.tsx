@@ -2,8 +2,8 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import Script from "next/script";
 import { apiFetch } from "@/lib/api-client";
+import { loadPaystack } from "@/lib/paystack";
 import { formatLagosDate } from "@/lib/lagos-time";
 import type {
   InstallmentPartStatus,
@@ -74,6 +74,7 @@ export function StudentMyPaymentsCard({
     setMessage(null);
     setPayingCourseId(enr.course.id);
     try {
+      const script = loadPaystack().catch(() => undefined);
       const initRes = await apiFetch("/api/payments/init", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -93,10 +94,11 @@ export function StudentMyPaymentsCard({
         return;
       }
 
+      await script;
       if (!window.PaystackPop) {
         setMessage({
           type: "err",
-          text: "Payment system is still loading — please try again in a moment."
+          text: "We couldn't open Paystack's payment window. Check your connection and try again."
         });
         setPayingCourseId(null);
         return;
@@ -152,7 +154,6 @@ export function StudentMyPaymentsCard({
       data-reveal
       className="bg-white rounded-2xl border border-[#F1E2F5] p-5 sm:p-6 shadow-xs space-y-5"
     >
-      <Script src="https://js.paystack.co/v1/inline.js" strategy="afterInteractive" />
 
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">

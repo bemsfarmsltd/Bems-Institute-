@@ -10,6 +10,7 @@ import { PageViewTracker } from "@/components/PageViewTracker";
 import { useLMS } from "@/context/LMSContext";
 import { apiFetch } from "@/lib/api-client";
 import { getStoredAttribution } from "@/lib/attribution";
+import { loadPaystack } from "@/lib/paystack";
 import { getCourseCover } from "@/lib/course-covers";
 import { cart, saveCompletedOrder, useCartLines, type CartLine } from "@/lib/cart";
 import { AlertTriangle, ChevronRight, CreditCard, Landmark, Lock, ShieldCheck } from "lucide-react";
@@ -21,46 +22,12 @@ import { AlertTriangle, ChevronRight, CreditCard, Landmark, Lock, ShieldCheck } 
 // each course with the same transfer reference for staff to match. Card
 // details are only ever typed into Paystack's own secure window, never here.
 
-declare global {
-  interface Window {
-    PaystackPop?: {
-      setup: (options: {
-        key: string;
-        email: string;
-        amount: number;
-        ref: string;
-        currency: string;
-        onClose: () => void;
-        callback: (response: { reference: string }) => void;
-      }) => { openIframe: () => void };
-    };
-  }
-}
 
 type DeliveryMode = "PHYSICAL_LAB" | "VIRTUAL_ZOOM";
 type Method = "PAYSTACK" | "BANK";
 
 const naira = (n: number) => `₦${n.toLocaleString()}`;
 
-// Paystack's window script is loaded only when someone pays: loaded on
-// every visit it throws "put your Paystack Inline javascript file inside of
-// a form element" on page load, and most visitors never reach payment.
-let paystackScript: Promise<void> | null = null;
-function loadPaystack(): Promise<void> {
-  if (window.PaystackPop) return Promise.resolve();
-  paystackScript ??= new Promise<void>((resolve, reject) => {
-    const el = document.createElement("script");
-    el.src = "https://js.paystack.co/v1/inline.js";
-    el.async = true;
-    el.onload = () => resolve();
-    el.onerror = () => {
-      paystackScript = null;
-      reject(new Error("Paystack script failed to load"));
-    };
-    document.body.appendChild(el);
-  });
-  return paystackScript;
-}
 
 function planText(line: CartLine) {
   return line.item.plan === "installment"
