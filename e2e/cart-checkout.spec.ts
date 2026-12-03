@@ -144,9 +144,15 @@ test.beforeEach(async ({ page }) => {
   watchPage(page);
   await page.addInitScript(
     ({ cartKey, attributionKey, orderKey }) => {
+      // Init scripts run on every page load and in every frame (Paystack's
+      // window adds frames that share the site's storage): start each test
+      // with an empty cart once, from the top page only.
+      if (window.top !== window) return;
       for (const key of ["home", "subscriptions", "course-detail", "dashboard"]) {
         window.localStorage.setItem(`bems_tour_seen_${key}`, "1");
       }
+      if (window.sessionStorage.getItem("e2e_cart_reset")) return;
+      window.sessionStorage.setItem("e2e_cart_reset", "1");
       window.localStorage.removeItem(cartKey);
       window.localStorage.removeItem(attributionKey);
       window.sessionStorage.removeItem(orderKey);

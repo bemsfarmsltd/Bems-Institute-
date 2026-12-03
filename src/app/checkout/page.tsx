@@ -3,7 +3,6 @@
 import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import Script from "next/script";
 import { useRouter } from "next/navigation";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
@@ -42,6 +41,26 @@ type DeliveryMode = "PHYSICAL_LAB" | "VIRTUAL_ZOOM";
 type Method = "PAYSTACK" | "BANK";
 
 const naira = (n: number) => `₦${n.toLocaleString()}`;
+
+// Paystack's window script is loaded only when someone pays: loaded on
+// every visit it throws "put your Paystack Inline javascript file inside of
+// a form element" on page load, and most visitors never reach payment.
+let paystackScript: Promise<void> | null = null;
+function loadPaystack(): Promise<void> {
+  if (window.PaystackPop) return Promise.resolve();
+  paystackScript ??= new Promise<void>((resolve, reject) => {
+    const el = document.createElement("script");
+    el.src = "https://js.paystack.co/v1/inline.js";
+    el.async = true;
+    el.onload = () => resolve();
+    el.onerror = () => {
+      paystackScript = null;
+      reject(new Error("Paystack script failed to load"));
+    };
+    document.body.appendChild(el);
+  });
+  return paystackScript;
+}
 
 function planText(line: CartLine) {
   return line.item.plan === "installment"
@@ -148,6 +167,7 @@ export default function CheckoutPage() {
   };
 
   const payByPaystack = async () => {
+    const script = loadPaystack().catch(() => undefined);
     const res = await apiFetch("/api/payments/order/init", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -163,8 +183,9 @@ export default function CheckoutPage() {
       setBusy(false);
       return;
     }
+    await script;
     if (!window.PaystackPop) {
-      setError("The payment window is still loading. Please try again in a moment.");
+      setError("We couldn't open Paystack's payment window. Check your connection and try again.");
       setBusy(false);
       return;
     }
@@ -211,7 +232,6 @@ export default function CheckoutPage() {
 
   return (
     <div className="min-h-screen flex flex-col bg-white text-[#24292D]">
-      <Script src="https://js.paystack.co/v1/inline.js" strategy="afterInteractive" />
       {/* Counted as the funnel's sign-up page, as /subscriptions was. */}
       <Suspense fallback={null}>
         <PageViewTracker page="subscriptions" />
