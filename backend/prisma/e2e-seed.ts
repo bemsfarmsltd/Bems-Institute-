@@ -32,6 +32,21 @@ async function main() {
 
   try {
     const passwordHash = await hash(E2E_PASSWORD, 10);
+    await prisma.siteSettings.upsert({
+      where: { id: "singleton" },
+      update: {
+        bankName: "E2E Test Bank",
+        bankAccountName: "BEMS E2E Test Account",
+        bankAccountNumber: "0123456789"
+      },
+      create: {
+        id: "singleton",
+        bankName: "E2E Test Bank",
+        bankAccountName: "BEMS E2E Test Account",
+        bankAccountNumber: "0123456789"
+      }
+    });
+
     for (const account of E2E_USERS) {
       await prisma.user.upsert({
         where: { email: account.email },
@@ -532,15 +547,51 @@ async function main() {
     // pages built around them, like the home page course gallery, have
     // something to show. No lessons: other tests use the E2E courses above.
     const realCourses = [
-      { slug: "web-dev", title: "Web Development", badge: "Most Popular" },
-      { slug: "ai-automation", title: "AI & Automation", badge: "High Demand 2026" },
-      { slug: "product-design", title: "Product Design (UI/UX)", badge: "Creative Tech" },
-      { slug: "cybersecurity", title: "Cybersecurity", badge: "Critical Skill" }
+      {
+        slug: "web-dev",
+        title: "Web Development",
+        badge: "Most Popular",
+        priceFull: 79000,
+        priceParts: 90000,
+        deposit: 35000
+      },
+      {
+        slug: "ai-automation",
+        title: "AI & Automation",
+        badge: "High Demand 2026",
+        priceFull: 84000,
+        priceParts: 95000,
+        deposit: 35000
+      },
+      {
+        slug: "product-design",
+        title: "Product Design (UI/UX)",
+        badge: "Creative Tech",
+        priceFull: 70000,
+        priceParts: 80000,
+        deposit: 30000
+      },
+      {
+        slug: "cybersecurity",
+        title: "Cybersecurity",
+        badge: "Critical Skill",
+        priceFull: 79000,
+        priceParts: 90000,
+        deposit: 35000
+      }
     ];
     for (const c of realCourses) {
       await prisma.course.upsert({
         where: { slug: c.slug },
-        update: { title: c.title, badge: c.badge, status: "ACTIVE", isPublished: true },
+        update: {
+          title: c.title,
+          badge: c.badge,
+          priceFull: c.priceFull,
+          priceParts: c.priceParts,
+          deposit: c.deposit,
+          status: "ACTIVE",
+          isPublished: true
+        },
         create: {
           id: c.slug,
           slug: c.slug,
@@ -551,9 +602,9 @@ async function main() {
           tagline: `${c.title} (seeded for browser tests).`,
           duration: "Self-paced",
           level: "Beginner",
-          priceFull: 1000,
-          priceParts: 1000,
-          deposit: 1000,
+          priceFull: c.priceFull,
+          priceParts: c.priceParts,
+          deposit: c.deposit,
           finalProject: "E2E test project",
           status: "ACTIVE",
           isPublished: true
