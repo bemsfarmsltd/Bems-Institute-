@@ -12,6 +12,10 @@ const TEST_COURSE = {
   title: "E2E Test Course",
   id: "e2e-test-course"
 };
+// The site's service worker fetches scripts itself, which page.route can't
+// intercept; block it so the card test can stand in for Paystack's script.
+test.use({ serviceWorkers: "block" });
+
 const CART_KEY = "bems_cart_v1";
 const ATTRIBUTION_KEY = "bems_attribution_source";
 const ORDER_KEY = "bems_last_order";
