@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { BarChart3, BookOpen, Clock, GraduationCap, Star } from "lucide-react";
 import { useLMS } from "@/context/LMSContext";
+import { useCart } from "@/lib/cart";
 import { getCourseCover } from "@/lib/course-covers";
 import { formatCourseHours } from "@/components/CourseCard";
 import type { LMSCourse } from "@/types/lms";
@@ -24,6 +25,7 @@ export function CatalogueCourseCard({
   eagerImage?: boolean;
 }) {
   const { isEnrolled, getCourseProgress } = useLMS();
+  const { has: isInCart, add: addToCart } = useCart();
   const enrolled = isEnrolled(course.id);
   const progress = enrolled ? getCourseProgress(course.id) : null;
 
@@ -150,13 +152,33 @@ export function CatalogueCourseCard({
                     or 3 parts from ₦{course.deposit.toLocaleString()}
                   </span>
                 </p>
-                <Link
-                  href={href}
-                  aria-label={`View more: ${course.title}`}
-                  className="shrink-0 text-sm font-bold text-[#303654] hover:text-[#AE54C6] hover:underline"
-                >
-                  View more
-                </Link>
+                <div className="shrink-0 flex items-center gap-3">
+                  {isInCart(course.id) ? (
+                    <Link
+                      href="/cart"
+                      aria-label={`${course.title} in cart, view cart`}
+                      className="text-xs font-bold text-[#AE54C6] hover:underline"
+                    >
+                      In cart
+                    </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => addToCart(course.id, "full")}
+                      aria-label={`Add ${course.title} to cart`}
+                      className="text-xs font-bold text-[#AE54C6] hover:underline cursor-pointer"
+                    >
+                      Add to cart
+                    </button>
+                  )}
+                  <Link
+                    href={href}
+                    aria-label={`View more: ${course.title}`}
+                    className="text-sm font-bold text-[#303654] hover:text-[#AE54C6] hover:underline"
+                  >
+                    View more
+                  </Link>
+                </div>
               </>
             )}
           </div>

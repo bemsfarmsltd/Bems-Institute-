@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { getCourseCover } from "@/lib/course-covers";
 import { formatCourseHours } from "@/components/CourseCard";
 import { useLMS } from "@/context/LMSContext";
+import { useCart } from "@/lib/cart";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { Button } from "@/components/ui/button";
@@ -193,6 +194,7 @@ export default function CourseDetailPage({ params }: { params: Promise<{ slug: s
     communityUrl,
     mySpace
   } = useLMS();
+  const { has: isInCart, add: addToCart } = useCart();
 
   const [showInterestModal, setShowInterestModal] = useState(false);
   const [interestName, setInterestName] = useState("");
@@ -605,16 +607,42 @@ export default function CourseDetailPage({ params }: { params: Promise<{ slug: s
                       <Link
                         href={`/subscriptions?course=${course.id}`}
                         data-tour="checkout-link"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          addToCart(course.id, "full");
+                          router.push("/checkout");
+                        }}
                         className="flex items-center justify-center w-full py-3 rounded-lg bg-[#303654] hover:bg-[#24292D] text-white text-sm font-bold"
                       >
                         Enroll now
                       </Link>
                       <Link
                         href={`/subscriptions?course=${course.id}&plan=installment`}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          addToCart(course.id, "installment");
+                          router.push("/checkout");
+                        }}
                         className="flex items-center justify-center w-full py-3 rounded-lg border border-[#303654] text-[#303654] hover:bg-[#FAF8FF] text-sm font-bold"
                       >
                         Pay in 3 parts
                       </Link>
+                      {isInCart(course.id) ? (
+                        <Link
+                          href="/cart"
+                          className="flex items-center justify-center w-full py-2.5 rounded-lg border border-[#AE54C6] text-[#AE54C6] hover:bg-[#FAF8FF] text-sm font-bold"
+                        >
+                          In cart · View cart
+                        </Link>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => addToCart(course.id, "full")}
+                          className="flex items-center justify-center w-full py-2.5 rounded-lg border border-[#D9D3E6] text-[#303654] hover:border-[#AE54C6] hover:text-[#AE54C6] text-sm font-bold cursor-pointer"
+                        >
+                          Add to cart
+                        </button>
+                      )}
                     </div>
 
                     {firstFreeLesson && (

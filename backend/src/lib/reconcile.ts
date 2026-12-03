@@ -47,6 +47,27 @@ function row(our: LedgerRow | undefined, ps: PaystackListedTransaction | undefin
   };
 }
 
+// A cart order is one Paystack charge for several courses: it's matched as
+// one row (the order's reference and total), listing its courses.
+const orderInclude = {
+  user: { select: { name: true, email: true } },
+  transactions: { select: { course: { select: { title: true } } } }
+} as const;
+type OrderRow = Awaited<ReturnType<typeof prisma.paymentOrder.findMany<{ include: typeof orderInclude }>>>[number];
+
+function asLedgerRow(o: OrderRow): LedgerRow {
+  return {
+    id: o.id,
+    reference: o.reference,
+    amount: o.amount,
+    status: o.status,
+    paidAt: o.paidAt,
+    createdAt: o.createdAt,
+    user: o.user,
+    course: { title: o.transactions.map((t) => t.course.title).join(", ") }
+  } as unknown as LedgerRow;
+}
+
 export async function reconcileDay(isoDate: string = lagosDate(new Date())) {
   const { from, to } = lagosDayRange(isoDate);
   const inWindow = { OR: [{ paidAt: { gte: from, lte: to } }, { paidAt: null, createdAt: { gte: from, lte: to } }] };
@@ -55,7 +76,11 @@ export async function reconcileDay(isoDate: string = lagosDate(new Date())) {
 
   const bankTransfers = ours.filter((t) => t.reference.startsWith("bank_") && t.status === "SUCCESS");
   const refunds = ours.filter((t) => t.status === "REFUNDED");
-  const ledgerPaystack = ours.filter((t) => t.reference.startsWith("bems_") && t.status === "SUCCESS");
+  const orders = (await prisma.paymentOrder.findMany({ where: inWindow, include: orderInclude, orderBy: { createdAt: "asc" } })).map(asLedgerRow);
+  const ledgerPaystack = [
+    ...ours.filter((t) => t.reference.startsWith("bems_") && t.status === "SUCCESS"),
+    ...orders.filter((o) => o.status === "SUCCESS")
+  ];
 
   const base = {
     date: isoDate,
@@ -72,10 +97,11 @@ export async function reconcileDay(isoDate: string = lagosDate(new Date())) {
   const listed = await listPaystackTransactions(from, to);
   const successes = listed.filter((p) => p.status === "success");
   // Our rows for every Paystack reference, even ones created on another day.
-  const byRef = new Map(ours.map((t) => [t.reference, t]));
+  const byRef = new Map([...ours, ...orders].map((t) => [t.reference, t]));
   const extraRefs = successes.map((p) => p.reference).filter((r) => !byRef.has(r));
   if (extraRefs.length) {
     for (const t of await prisma.paymentTransaction.findMany({ where: { reference: { in: extraRefs } }, include: ledgerInclude })) byRef.set(t.reference, t);
+    for (const o of await prisma.paymentOrder.findMany({ where: { reference: { in: extraRefs } }, include: orderInclude })) byRef.set(o.reference, asLedgerRow(o));
   }
 
   for (const p of successes) {

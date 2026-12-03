@@ -1,12 +1,27 @@
 import { Router } from "express";
-import crypto from "crypto";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/api-auth";
 import { verifyPaystackTransaction, verifyWebhookSignature } from "@/lib/paystack";
-import { nextInstallmentAmount } from "@/lib/installments";
 import { confirmPaymentTransaction } from "@/lib/payment-ledger";
+import {
+  ChargeError,
+  MAX_ORDER_COURSES,
+  confirmPaymentOrder,
+  isOrderReference,
+  newReference,
+  prepareCourseCharge,
+  type DeliveryMode,
+  type PaymentPlan
+} from "@/lib/payment-orders";
 
 const router = Router();
+
+function chargeInput(body: Record<string, unknown>) {
+  return {
+    deliveryMode: (body.deliveryMode === "VIRTUAL_ZOOM" ? "VIRTUAL_ZOOM" : "PHYSICAL_LAB") as DeliveryMode,
+    source: typeof body.source === "string" && body.source.trim() ? body.source.trim() : "website"
+  };
+}
 
 // Creates (or reuses) the Enrollment row and opens a new PaymentTransaction
 // ledger entry for one Paystack charge, then hands the frontend everything
@@ -20,87 +35,127 @@ router.post("/init", async (req, res) => {
 
   const body = req.body ?? {};
   const courseId = typeof body.courseId === "string" ? body.courseId : "";
-  const paymentPlan = body.paymentPlan === "installment" ? "installment" : "full";
-  const deliveryMode: "PHYSICAL_LAB" | "VIRTUAL_ZOOM" =
-    body.deliveryMode === "VIRTUAL_ZOOM" ? "VIRTUAL_ZOOM" : "PHYSICAL_LAB";
-  const source = typeof body.source === "string" && body.source.trim() ? body.source.trim() : "website";
-
   if (!courseId) {
     return res.status(400).json({ error: "courseId is required." });
   }
-
-  const [course, user] = await Promise.all([
-    prisma.course.findUnique({ where: { id: courseId } }),
-    prisma.user.findUnique({ where: { id: session.id }, select: { email: true } })
-  ]);
-  if (!course) {
-    return res.status(404).json({ error: "Course not found." });
-  }
+  const user = await prisma.user.findUnique({ where: { id: session.id }, select: { email: true } });
   if (!user) {
     return res.status(404).json({ error: "User not found." });
   }
 
-  const totalDue = paymentPlan === "installment" ? course.priceParts : course.priceFull;
-  // Courses are self-paced: registrations aren't put in a cohort.
-
-  const existing = await prisma.enrollment.findUnique({
-    where: { userId_courseId: { userId: session.id, courseId } },
-    select: { amountPaid: true, paymentStatus: true }
-  });
-  if (existing?.paymentStatus === "REFUNDED") {
-    return res.status(400).json({ error: "This registration was refunded. Please contact admissions to re-register." });
-  }
-  // Once anything has been paid, the registration's plan and price are
-  // settled: paying the balance must not reprice their course.
-  const settled = !!existing && existing.amountPaid > 0;
-
-  const enrollment = await prisma.enrollment.upsert({
-    where: { userId_courseId: { userId: session.id, courseId } },
-    update: settled
-      ? {}
-      : { source, deliveryMode, paymentPlan, totalDue },
-    create: {
+  let charge;
+  try {
+    charge = await prepareCourseCharge({
       userId: session.id,
       courseId,
-      // Stays PENDING through payment until an admin confirms the
-      // registration — see POST /admin/enrollments/:id/approve.
-      status: "PENDING",
-      source,
-      deliveryMode,
-      paymentPlan,
-      totalDue,
-      amountPaid: 0,
-      paymentStatus: "PENDING"
-    }
+      paymentPlan: body.paymentPlan === "installment" ? "installment" : "full",
+      payWhat: body.payWhat === "next" ? "next" : "balance",
+      ...chargeInput(body)
+    });
+  } catch (err) {
+    if (err instanceof ChargeError) return res.status(err.status).json({ error: err.message });
+    throw err;
+  }
+
+  const reference = newReference("bems");
+  await prisma.paymentTransaction.create({
+    data: { reference, userId: session.id, courseId, paymentPlan: charge.enrollment.paymentPlan, amount: charge.amount, status: "PENDING" }
   });
 
-  const remaining = Math.max(enrollment.totalDue - enrollment.amountPaid, 0);
-  if (remaining <= 0) {
-    return res.status(400).json({ error: "This course is already fully paid for." });
+  return res.json({
+    reference,
+    amount: charge.amount,
+    amountKobo: charge.amount * 100,
+    email: user.email,
+    publicKey: process.env.PAYSTACK_PUBLIC_KEY || ""
+  });
+});
+
+// A cart: several courses in one Paystack charge. Each course is prepared
+// exactly as /init would (its own Enrollment and ledger row, the deposit on
+// the 3-part plan), grouped under one PaymentOrder whose reference is the
+// one Paystack sees. Nothing is created unless every course can be charged.
+router.post("/order/init", async (req, res) => {
+  const session = await getSessionUser(req);
+  if (!session) {
+    return res.status(401).json({ error: "Not authenticated." });
   }
 
-  // On the installment plan, the first charge is just the deposit; once
-  // that's paid, any further "init" call (e.g. paying off the balance) goes
-  // after the full remaining amount.
-  // The registration's own plan, not the request's: for a settled
-  // registration the request can't change it.
-  // After the deposit, "balance" (the default) pays everything left;
-  // "next" pays what's left of the next instalment (lib/installments.ts).
-  const payWhat = body.payWhat === "next" ? "next" : "balance";
-  let amount: number;
-  if (enrollment.paymentPlan === "installment" && enrollment.amountPaid === 0) {
-    amount = Math.min(course.deposit, remaining);
-  } else if (enrollment.paymentPlan === "installment" && payWhat === "next") {
-    const next = await nextInstallmentAmount(enrollment.id);
-    amount = next && next > 0 ? Math.min(next, remaining) : remaining;
-  } else {
-    amount = remaining;
+  const body = req.body ?? {};
+  const rawItems: unknown[] = Array.isArray(body.items) ? body.items : [];
+  const items = rawItems
+    .map((i) => (i && typeof i === "object" ? (i as Record<string, unknown>) : {}))
+    .map((i) => ({
+      courseId: typeof i.courseId === "string" ? i.courseId : "",
+      paymentPlan: (i.paymentPlan === "installment" ? "installment" : "full") as PaymentPlan
+    }));
+  if (items.length === 0 || items.some((i) => !i.courseId)) {
+    return res.status(400).json({ error: "Your cart is empty." });
+  }
+  if (items.length > MAX_ORDER_COURSES) {
+    return res.status(400).json({ error: `You can check out up to ${MAX_ORDER_COURSES} courses at a time.` });
+  }
+  if (new Set(items.map((i) => i.courseId)).size !== items.length) {
+    return res.status(400).json({ error: "A course is in your cart twice." });
+  }
+  const user = await prisma.user.findUnique({ where: { id: session.id }, select: { email: true } });
+  if (!user) {
+    return res.status(404).json({ error: "User not found." });
   }
 
-  const reference = `bems_${crypto.randomUUID().replace(/-/g, "")}`;
+  // Check every course before creating anything, so one that can't be paid
+  // for (already paid, refunded) doesn't leave half an order behind.
+  const courses = await prisma.course.findMany({ where: { id: { in: items.map((i) => i.courseId) } } });
+  if (courses.length !== items.length) {
+    return res.status(404).json({ error: "A course in your cart is no longer available." });
+  }
+  const existing = await prisma.enrollment.findMany({
+    where: { userId: session.id, courseId: { in: items.map((i) => i.courseId) } },
+    select: { courseId: true, amountPaid: true, totalDue: true, paymentStatus: true }
+  });
+  for (const e of existing) {
+    const title = courses.find((c) => c.id === e.courseId)?.title ?? "A course";
+    if (e.paymentStatus === "REFUNDED") {
+      return res.status(400).json({ error: `Your ${title} registration was refunded. Please contact admissions to re-register.`, courseId: e.courseId });
+    }
+    if (e.amountPaid > 0) {
+      return res.status(400).json({
+        error: e.amountPaid >= e.totalDue
+          ? `You've already paid for ${title}. Remove it from your cart.`
+          : `You've already started paying for ${title}. Pay its balance from your dashboard and remove it from your cart.`,
+        courseId: e.courseId
+      });
+    }
+  }
 
-  await prisma.paymentTransaction.create({
-    data: { reference, userId: session.id, courseId, paymentPlan: enrollment.paymentPlan, amount, status: "PENDING" }
+  const charges = [];
+  try {
+    for (const item of items) {
+      charges.push(await prepareCourseCharge({ userId: session.id, ...item, ...chargeInput(body) }));
+    }
+  } catch (err) {
+    if (err instanceof ChargeError) return res.status(err.status).json({ error: err.message });
+    throw err;
+  }
+
+  const reference = newReference("bemsord");
+  const amount = charges.reduce((sum, c) => sum + c.amount, 0);
+  await prisma.paymentOrder.create({
+    data: {
+      reference,
+      userId: session.id,
+      amount,
+      transactions: {
+        create: charges.map((c, i) => ({
+          reference: `${reference}_${i + 1}`,
+          userId: session.id,
+          courseId: c.course.id,
+          paymentPlan: c.enrollment.paymentPlan,
+          amount: c.amount,
+          status: "PENDING" as const
+        }))
+      }
+    }
   });
 
   return res.json({
@@ -108,7 +163,8 @@ router.post("/init", async (req, res) => {
     amount,
     amountKobo: amount * 100,
     email: user.email,
-    publicKey: process.env.PAYSTACK_PUBLIC_KEY || ""
+    publicKey: process.env.PAYSTACK_PUBLIC_KEY || "",
+    items: charges.map((c) => ({ courseId: c.course.id, title: c.course.title, paymentPlan: c.enrollment.paymentPlan, amount: c.amount }))
   });
 });
 
@@ -124,6 +180,40 @@ router.post("/verify", async (req, res) => {
   const reference = typeof req.body?.reference === "string" ? req.body.reference : "";
   if (!reference) {
     return res.status(400).json({ error: "reference is required." });
+  }
+
+  // A cart order: verify the one charge, credit each course, and report
+  // each course's state for the order-complete page.
+  if (isOrderReference(reference)) {
+    const order = await prisma.paymentOrder.findUnique({ where: { reference }, select: { userId: true, transactions: { select: { courseId: true } } } });
+    if (!order || order.userId !== session.id) {
+      return res.status(404).json({ error: "Payment reference not found." });
+    }
+    let verifiedOrder;
+    try {
+      verifiedOrder = await verifyPaystackTransaction(reference);
+    } catch (err) {
+      console.error("Paystack verify call failed:", err);
+      return res.status(502).json({ error: "Could not reach Paystack to verify this payment." });
+    }
+    const orderResult = await confirmPaymentOrder(reference, verifiedOrder);
+    const enrollments = await prisma.enrollment.findMany({
+      where: { userId: session.id, courseId: { in: order.transactions.map((t) => t.courseId) } },
+      select: { courseId: true, paymentStatus: true, amountPaid: true, totalDue: true, status: true }
+    });
+    return res.json({
+      ok: orderResult.ok,
+      reason: orderResult.ok ? undefined : orderResult.reason,
+      awaitingApproval: enrollments.some((e) => e.status === "PENDING" && e.paymentStatus !== "PENDING"),
+      courses: enrollments.map((e) => ({
+        courseId: e.courseId,
+        paymentStatus: e.paymentStatus,
+        enrollmentStatus: e.status,
+        awaitingApproval: e.status === "PENDING" && e.paymentStatus !== "PENDING",
+        amountPaid: e.amountPaid,
+        totalDue: e.totalDue
+      }))
+    });
   }
 
   const txn = await prisma.paymentTransaction.findUnique({ where: { reference } });
@@ -205,7 +295,9 @@ router.post("/webhook", async (req, res) => {
 
   const event = req.body;
   if (event?.event === "charge.success" && event.data?.reference) {
-    await confirmPaymentTransaction(event.data.reference, event.data).catch((err) => {
+    const ref = String(event.data.reference);
+    const confirm = isOrderReference(ref) ? confirmPaymentOrder(ref, event.data) : confirmPaymentTransaction(ref, event.data);
+    await confirm.catch((err) => {
       console.error("Webhook payment confirmation failed:", err);
     });
   }

@@ -7,6 +7,7 @@ import { ensureSchedules, viewSchedule, listInstallments, changeDueDate, parseDu
 import { reconcileDay, isIsoDate } from "@/lib/reconcile";
 import { verifyPaystackTransaction, paystackConfigured } from "@/lib/paystack";
 import { confirmPaymentTransaction } from "@/lib/payment-ledger";
+import { confirmPaymentOrder, isOrderReference } from "@/lib/payment-orders";
 import { audit } from "@/lib/audit";
 
 // Finance: receipts, instalment plans and the daily Paystack check.
@@ -105,6 +106,26 @@ router.post("/reconciliation/:reference/recheck", async (req, res) => {
   if (!session || !can(session, "payments.view") || !can(session, "payments.record")) return res.status(403).json(DENIED);
   if (!paystackConfigured()) return res.status(503).json({ error: "Paystack is not configured." });
   const reference = req.params.reference;
+  // A cart order: one Paystack charge for several courses.
+  if (isOrderReference(reference)) {
+    const order = await prisma.paymentOrder.findUnique({ where: { reference } });
+    if (!order) return res.status(404).json({ error: "That reference isn't in our ledger, so it wasn't started from this site." });
+    let verifiedOrder;
+    try {
+      verifiedOrder = await verifyPaystackTransaction(reference);
+    } catch (err) {
+      console.error("Paystack verify call failed:", err);
+      return res.status(502).json({ error: "Could not reach Paystack. Try again in a minute." });
+    }
+    const orderResult = await confirmPaymentOrder(reference, verifiedOrder);
+    const result = orderResult.ok ? { ok: true as const, ...(orderResult.alreadyProcessed ? { alreadyProcessed: true as const } : {}) } : { ok: false as const, reason: orderResult.reason };
+    await audit({
+      actor: session, action: "payment.rechecked", targetType: "payment", targetId: order.id,
+      summary: `Rechecked Paystack cart payment ${reference}: ${result.ok ? (orderResult.ok && orderResult.alreadyProcessed ? "already credited" : "credited") : orderResult.ok ? "" : orderResult.reason}`,
+      details: { reference, ok: result.ok }
+    });
+    return res.json({ result });
+  }
   const txn = await prisma.paymentTransaction.findUnique({ where: { reference } });
   if (!txn) return res.status(404).json({ error: "That reference isn't in our ledger, so it wasn't started from this site." });
   let verified;

@@ -142,6 +142,7 @@ model User {
   communityMessages    CommunityMessage[]
   communityMessageLikes CommunityMessageLike[]
   paymentTransactions  PaymentTransaction[]
+  paymentOrders        PaymentOrder[]
   jobPlacements        JobPlacement[]
   reviews              Review[]
   qrCampaigns          QrCampaign[]
@@ -544,6 +545,10 @@ model PaymentTransaction {
   gatewayResponse String?
   paidAt          DateTime?
   rawPayload      Json? // full Paystack verify/webhook payload, kept for dispute resolution
+  // Set when this charge is one course of a cart order: Paystack sees one
+  // payment (the order's reference) and each course keeps its own row here.
+  orderId         String?
+  order           PaymentOrder?            @relation(fields: [orderId], references: [id], onDelete: SetNull)
   // "BEMS-2026-000123": given the first time a receipt or refund note is
   // shown or emailed (see lib/receipts.ts), from the receipt_number_seq sequence.
   receiptNumber   String?                  @unique
@@ -552,6 +557,28 @@ model PaymentTransaction {
 
   @@index([userId])
   @@index([courseId])
+  @@index([orderId])
+}
+
+// One cart checkout: a single Paystack charge (this reference) paying for
+// several courses at once. Each course is a PaymentTransaction with this
+// orderId; confirming the order confirms each of them (lib/payment-orders.ts).
+model PaymentOrder {
+  id              String                   @id @default(cuid())
+  reference       String                   @unique
+  userId          String
+  user            User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  amount          Int // Naira: the sum of its transactions' amounts
+  status          PaymentTransactionStatus @default(PENDING)
+  channel         String?
+  gatewayResponse String?
+  paidAt          DateTime?
+  rawPayload      Json?
+  transactions    PaymentTransaction[]
+  createdAt       DateTime                 @default(now())
+  updatedAt       DateTime                 @updatedAt
+
+  @@index([userId])
 }
 
 // Legacy: admissions intake rounds from before courses went self-paced
