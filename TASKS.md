@@ -8,9 +8,12 @@ section.
 
 | Task | Agent | Branch | Files / areas | Started |
 |---|---|---|---|---|
-| **Cart orders + checkout** (core done): several courses in one Paystack charge (`PaymentOrder`, `POST /api/payments/order/init`, order-aware /verify, webhook, reconciliation and recheck, tests); cart in the browser (`src/lib/cart.ts`: `useCart`, `useCartLines`, `cart.add/remove/setPlan`); `/checkout` page; `/subscriptions?course=` now adds to the cart and opens checkout (flyer links keep working). No coupons, no tax line, no card fields (Paystack's window only). | Claude Code | `claude/cart-checkout` | `backend/src/lib/payment-orders.ts`, `backend/src/routes/payments.ts`, `backend/src/lib/reconcile.ts`, `backend/src/routes/finance.ts`, `src/lib/cart.ts`, `src/app/checkout/page.tsx`, `src/app/subscriptions/page.tsx` | 2026-12-01 |
-| **Cart page, order-complete page, cart buttons** (done, `tsc --noEmit` & targeted `eslint` pass): built `/cart` (course rows with per-course full/3-part plan toggle, Remove, blocked status, Order details summary), `/order-complete` (green tick, order list, "What happens next"), navbar cart icon + count badge, and "Add to cart" / checkout hooks on `/courses/[slug]` and `CatalogueCourseCard`. | Antigravity | `antigravity/cart-ui` (branch off `claude/cart-checkout`) | `src/app/cart/page.tsx`, `src/app/order-complete/page.tsx`, `src/components/Navbar.tsx` (cart icon only), `src/app/courses/[slug]/page.tsx` (price card buttons only), `src/components/CatalogueCourseCard.tsx` | 2026-12-01 |
-| **Cart and checkout browser tests** (done; TypeScript, focused lint, and Playwright discovery pass): cart persistence, checkout validation and payment, real two-course bank transfer, flyer redirect, and phone layouts. | Copilot | `copilot/cart-e2e` (branch off `claude/cart-checkout`) | `e2e/cart-checkout.spec.ts` (new), `backend/prisma/e2e-seed.ts` (synthetic bank details and distinct installment pricing) | 2026-12-03 |
+| **EMS Phase 1: exam API** (planned; plan and API below): formal exams beside quizzes; server-kept timer and window, saved answers, auto-submit, one device at a time, integrity events and warnings, tutor live monitor, results, review (clear/flag/void), release. No webcam until management approves consent. | Claude Code | `claude/ems-exams` | `backend/` (schema + migration, new `lib/exams.ts`, new `routes/exams.ts`, `app.ts` mount, tests) | 2026-12-03 |
+| **EMS Phase 1: exam screens** (briefed below): student exam list, intro with rules, full-screen exam player with browser checks, result page; tutor exam editor, live monitor, results, session review. | Antigravity | `antigravity/ems-exams` (off `claude/ems-exams`) | new `src/app/exams/**`, new `src/app/instructor/exams/**`, new `src/components/exam/**`, dashboard Exams card, `src/types/lms.ts` | 2026-12-03 |
+| **EMS Phase 1: exam tests** (briefed below; starts after API + screens merge): browser tests for writing, warnings, second device, time-up, tutor review and release; backend review tests for answer keys, deadlines, device tokens and access. | Copilot | `copilot/ems-exams-tests` (off `claude/ems-exams`) | `e2e/exams.spec.ts` (new), `backend/src/__tests__/exams-review.test.ts` (new), `backend/prisma/e2e-seed.ts` | 2026-12-03 |
+| **Cart orders + checkout** (merged in PR #27, live 2026-12-03): several courses in one Paystack charge (`PaymentOrder`, `POST /api/payments/order/init`, order-aware /verify, webhook, reconciliation and recheck, tests); cart in the browser (`src/lib/cart.ts`: `useCart`, `useCartLines`, `cart.add/remove/setPlan`); `/checkout` page; `/subscriptions?course=` now adds to the cart and opens checkout (flyer links keep working). No coupons, no tax line, no card fields (Paystack's window only). | Claude Code | `claude/cart-checkout` | `backend/src/lib/payment-orders.ts`, `backend/src/routes/payments.ts`, `backend/src/lib/reconcile.ts`, `backend/src/routes/finance.ts`, `src/lib/cart.ts`, `src/app/checkout/page.tsx`, `src/app/subscriptions/page.tsx` | 2026-12-01 |
+| **Cart page, order-complete page, cart buttons** (merged in PR #27, live 2026-12-03): built `/cart` (course rows with per-course full/3-part plan toggle, Remove, blocked status, Order details summary), `/order-complete` (green tick, order list, "What happens next"), navbar cart icon + count badge, and "Add to cart" / checkout hooks on `/courses/[slug]` and `CatalogueCourseCard`. | Antigravity | `antigravity/cart-ui` (branch off `claude/cart-checkout`) | `src/app/cart/page.tsx`, `src/app/order-complete/page.tsx`, `src/components/Navbar.tsx` (cart icon only), `src/app/courses/[slug]/page.tsx` (price card buttons only), `src/components/CatalogueCourseCard.tsx` | 2026-12-01 |
+| **Cart and checkout browser tests** (merged in PR #27): cart persistence, checkout validation and payment, real two-course bank transfer, flyer redirect, and phone layouts. | Copilot | `copilot/cart-e2e` (branch off `claude/cart-checkout`) | `e2e/cart-checkout.spec.ts` (new), `backend/prisma/e2e-seed.ts` (synthetic bank details and distinct installment pricing) | 2026-12-03 |
 | **Course page redesign** (merged in PR #26): /courses/[slug] in the reference style — light header band with breadcrumb, facts and tutor; sticky price card (cover, price, enrol, preview, share); tabs to Description, Instructor, Syllabus, Reviews (star breakdown, 3 shown + "View more"). Backend: `distribution` on GET /api/lms/reviews, `courseId`/`courseSlug` on GET /api/graduates. | Claude Code | `claude/course-page` | `src/app/courses/[slug]/page.tsx`, `backend/src/routes/lms.ts`, `backend/src/routes/graduates.ts`, `backend/src/__tests__/course-page.test.ts` | 2026-12-01 |
 | **Course page: learner stories + more courses** (merged in PR #26): built `CourseTestimonials` (GET `/api/graduates`, course stories first, hidden when none published, accessible arrows, reduced-motion safe) and `MoreCoursesSection` (`useLMS().courses` minus current, `getCourseCover`, rating only when `count > 0`). | Antigravity | `antigravity/course-page-sections` (branch off `claude/course-page`) | `src/components/course/CourseTestimonials.tsx`, `src/components/course/MoreCoursesSection.tsx` | 2026-12-01 |
 | **Course page browser tests** (merged in PR #26): see the brief below. | Copilot | `copilot/course-page-e2e` (branch off `claude/course-page`) | `e2e/course-page.spec.ts` (new) | 2026-12-01 |
@@ -55,6 +58,146 @@ section.
 | **My Space API, Phase 1** (done; Codex findings fixed in fee8b17; browser-tested with the UI, awaiting merge): welcome-setup answers saved privately; one `GET /api/lms/my-space` with first name + Lagos-time greeting, per course tutor / class type / cohort countdown / progress / next lesson / next live class / latest feedback, this week's study time vs the student's own weekly hours, streak. Also: the student live-classes list no longer gives meeting links to unpaid registrations. API below. | Claude Code | `claude/my-space` | `backend/` (schema + migration, `lib/my-space.ts`, `routes/lms.ts`, `routes/attendance.ts`) | 2026-11-16 |
 | **My Space UI, Phase 1** (done, browser-tested end to end at 375px + desktop, awaiting merge): welcome setup, personal dashboard header, Continue-where-you-left-off, personal home for signed-in students, fix the 375px dashboard header overlap. Per the API below. | Antigravity | `antigravity/my-space-ui`, off `claude/my-space` | `src/app/dashboard/page.tsx`, new `src/app/welcome/page.tsx`, `src/app/page.tsx` / `src/components/Hero.tsx`, `src/context/LMSContext.tsx` | 2026-11-16 |
 | **Personalisation audit + My Space review** (done; 2 findings fixed): (1) walk the whole student journey (sign up → register → pay → confirmed → learn → feedback) at 375px and desktop, and list every spot that feels generic or impersonal (same for everyone, placeholder people/numbers, "Student" instead of their name, fake activity), with file:line and a one-line fix; (2) review `claude/my-space` for privacy (no other student's data, no meeting/lesson links before confirmation, staff behaviour) and the Lagos week/greeting edge cases; add tests in `backend/src/__tests__/` | Codex | `codex/my-space-review` | Read all; write `backend/src/__tests__/` + notes here | 2026-11-16 |
+
+### EMS Phase 1: online exams + anti-cheating (plan and API, Claude Code)
+
+Management wants BEMS to grow into an Educational Management System (roadmap: [BEMS EMS Roadmap](https://claude.ai/artifact/FRC28u4X6SZrSigUMyNnSL)). Phase 1 is **formal online exams with anti-cheating checks**. Quizzes stay as they are, for practice. Exams are a separate, stricter system that reuses the quiz grading code (`lib/quiz.ts`: question types, `grade`, `makePaper`, `parseQuestion`).
+
+**Not in Phase 1:** webcam snapshots. They need management to approve the consent wording and a Privacy Policy update first. Don't build any camera UI or storage until TASKS.md says it's approved. Also out of scope: screen recording, lockdown browsers, AI proctoring.
+
+**How cheating is handled.** The server enforces what it can; the browser only reports.
+- **Enforced by the server:**
+  - It keeps the timer and the exam window.
+  - Answer keys are never sent to students.
+  - Answers are saved on the server as students go.
+  - A paper is submitted automatically when time runs out.
+  - One device at a time.
+  - Results stay hidden until the tutor releases them, so students who write early can't pass on answers.
+  - Every rule is checked on every request.
+- **Reported by the browser:** leaving full screen, switching tab or window, copy and paste, right-click, shortcuts and printing. Students get warnings, and after N warnings (set per exam) the paper is submitted automatically.
+- **Recorded by the server:** IP address or browser changes, a second device, and connection gaps.
+- **Tutor review:** the tutor sees each student's timeline beside their answers and decides CLEAR, FLAGGED or VOIDED. The system never accuses anyone by itself.
+
+**Data** (new tables; an exam belongs to a course, and schools will hang off courses later):
+- `Exam`: course; title; instructions; `durationMinutes`; `opensAt`/`closesAt` (window); `passingScore`; `maxAttempts` (default 1); `questionsPerPaper` (optional random draw from the question bank); shuffle questions and options; `showReview` (default off); `requireFullscreen`; `blockCopyPaste`; `maxWarnings` (default 3; none = never auto-submit); status DRAFT/PUBLISHED; `resultsReleasedAt`.
+- `ExamQuestion`: same fields as quiz questions.
+- `ExamSession`: one attempt. Holds paper, saved answers, deadline, device token hash, start IP and browser, last seen, warnings, submit reason (STUDENT / TIME_UP / WARNINGS / STAFF), score, review status and tutor note.
+- `ExamEvent`: the integrity timeline (type, time, detail).
+
+#### Exam API (base `/api/exams`; all times ISO; signed-in users only)
+
+**Students** (a confirmed student of the course; published exams only):
+- `GET /mine` → `{ exams: [{ id, title, course: { id, title, slug }, opensAt, closesAt, durationMinutes, questionCount, state, attemptsLeft, result }] }`.
+  - `state` is one of `upcoming` | `open` | `in_progress` | `submitted` | `missed` | `released`.
+  - `result` is `{ score, passed, voided }` after release, otherwise null.
+- `GET /:id` → `{ id, title, instructions, course, opensAt, closesAt, durationMinutes, questionCount, passingScore, maxAttempts, attemptsUsed, rules: { requireFullscreen, blockCopyPaste, maxWarnings }, state, canStart, blockedReason, inProgress: { sessionId, deadline } | null }`.
+- `POST /:id/start` with `{ agreedToRules: true }` → `{ sessionId, deviceToken, deadline, serverTime, warnings, maxWarnings, questions: [{ id, type, prompt, options, imageUrl, points }], answers: {} }`.
+  - The deadline is the earlier of start + duration and `closesAt`.
+  - Calling start again while a paper is in progress **resumes it**: same paper, saved answers and a **new** `deviceToken`. The old tab stops working, and a `DEVICE_CHANGE` event is recorded.
+  - Errors: 400 without the agreement; 403 if not enrolled; 409 if not open yet, closed, or no attempts left.
+- Every session call sends the header **`X-Exam-Device: <deviceToken>`**. A stale token → 409 `{ code: "DEVICE_REPLACED" }`. A paper already submitted, including by time-up → 409 `{ code: "SUBMITTED" }`.
+- `PUT /sessions/:sessionId/answers` with `{ answers: { [questionId]: answer } }` (merged into what's saved) → `{ savedAt, deadline, serverTime }`.
+  - Answers use the quiz formats: option index, index array, or text.
+- `POST /sessions/:sessionId/events` with `{ events: [{ type, at, detail? }] }` (at most 50) → `{ warnings, maxWarnings, autoSubmitted }`.
+  - **Send it every 20 s even when empty**: it is also the heartbeat.
+  - Types that **count as warnings**: `FULLSCREEN_EXIT`, `TAB_HIDDEN`, `WINDOW_BLUR`, `COPY`, `PASTE`. Events within 3 s of each other count once.
+  - Types that are **logged only**: `CUT`, `CONTEXT_MENU`, `SHORTCUT`, `PRINT`, `FULLSCREEN_UNSUPPORTED`, `RESIZE`, `MULTI_SCREEN`.
+  - The **server adds** `DEVICE_CHANGE`, `IP_CHANGE`, `OFFLINE_GAP` (no heartbeat for over 60 s) and `AUTO_SUBMIT`.
+- `POST /sessions/:sessionId/submit` with `{ answers? }` (final save) → `{ submittedAt, reason }`.
+- `GET /:id/result` → once results are released: `{ score, passed, pointsEarned, pointsPossible, submittedAt, voided, review }`.
+  - `review` is the per-question review, only when `showReview` is on.
+  - Before release → 409 `{ code: "NOT_RELEASED" }`.
+
+**Tutors** (tutors assigned to the course, and admins):
+- `GET /manage?courseId=` lists exams with started, submitted and flagged counts.
+- `POST /manage` creates an exam (fields as in Data; starts as DRAFT).
+- `GET`, `PATCH` and `DELETE` on `/manage/:id`.
+  - Once anyone has started, only the instructions and a later `closesAt` can change.
+  - Delete only works before anyone has started.
+- Questions:
+  - `POST /manage/:id/questions` takes the same body as quiz questions.
+  - `PATCH` and `DELETE` on `/manage/:id/questions/:qid`.
+  - `PUT /manage/:id/order` with `{ ids }`.
+  - `POST /manage/:id/import-quiz` with `{ quizId }` copies a quiz's questions.
+- `POST /manage/:id/publish` needs at least one question and a window at least as long as the duration. It tells the course's students in the app and by email.
+- `POST /manage/:id/unpublish` only works before anyone has started.
+- `GET /manage/:id/live` → `{ writing: [{ sessionId, student: { id, name }, startedAt, deadline, answered, total, warnings, lastSeenAt, online }], submitted, notStarted }`. Poll it every 15 s.
+- `GET /manage/:id/results` → `{ summary: { submitted, average, passRate, flagged }, rows: [{ sessionId, student, startedAt, submittedAt, submitReason, score, passed, warnings, review }] }`.
+  - `?format=csv` downloads the same data as CSV.
+- `GET /manage/sessions/:sessionId` → each question with the student's answer, the right answer and points; the score; the event timeline; IP and browser changes.
+- `PATCH /manage/sessions/:sessionId` with `{ review: "CLEAR" | "FLAGGED" | "VOIDED", note?, overrides?: { [questionId]: points } }` → the re-scored session. This is written to the audit log.
+- `POST /manage/sessions/:sessionId/extra-time` with `{ minutes }` (only while writing).
+- `POST /manage/:id/extra-attempt` with `{ userId }` (for a power cut, say).
+- `POST /manage/:id/release` makes results visible and tells the students.
+
+**Student-facing rules text.** The UI shows this before Start, with a required checkbox; management may adjust it:
+
+> This is a supervised exam. While you write it, BEMS records when you leave full screen, switch to another tab or window, copy or paste, lose your connection, or continue on another device, and the IP address and browser you start from. Your tutor sees this record with your answers. Your screen, camera and microphone are **not** recorded. After {maxWarnings} warnings your exam is submitted automatically.
+>
+> ☐ I understand and agree to these exam rules.
+
+### EMS Phase 1 exam screens brief (Antigravity)
+
+Branch **`antigravity/ems-exams`** off **`claude/ems-exams`**. Build against the API above. You can start the screens now, and Claude will say when the API is pushed. Don't change the backend or the quiz pages. You may lift question renderers out of `src/components/quiz/QuizRunnerView.tsx` into shared components as long as the quiz page behaves the same. Show all times in Lagos time (`src/lib/lagos-time.ts`). Use our palette and fonts.
+
+1. **Student exam list.**
+   - `/exams` lists exams from `GET /mine`, grouped Open now / Upcoming / Done, each with its state (e.g. "Opens Mon 9:00", "Submitted, results pending", score after release).
+   - Add an **Exams card** on the dashboard (next 3, hidden when there are none) and an Exams link where students find quizzes.
+2. **`/exams/[id]` intro.**
+   - Show the title, course, window, duration, questions, attempts and pass mark.
+   - Show the **rules text** above with the required checkbox.
+   - Run a quick check: the full-screen API is available (iPhone Safari has none: say "Full screen isn't available on this device; tab switching is still recorded"), and the connection is online.
+   - **Start exam** asks for full screen, then calls start.
+   - When a paper is already in progress, show **Resume**.
+3. **Exam player `/exams/[id]/write`** (full screen; no navbar or footer):
+   - **Header:** exam title and a countdown driven by the server (adjust with `serverTime`; turns red under 5 min, announced politely for screen readers at 5 and 1 min).
+   - **Questions:** a navigator grid (answered / flagged for review / current), one question per screen with Previous/Next, and "Flag for review".
+   - **Saving:** autosave 1 s after each change via `PUT …/answers`, with a "Saved · 10:42" / "Saving…" / "Offline, will retry" indicator. Queue and retry while offline, and never lose an answer.
+   - **Checks:**
+     - Watch `fullscreenchange`, `visibilitychange`, window `blur`, `copy`/`cut`/`paste`, `contextmenu` and `beforeprint`, plus Ctrl/Cmd+C/V/X/P/S/U and F12. Block what can be blocked inside the player and **report each one** in batches to `…/events`.
+     - Send `…/events` every 20 s even when empty, as the heartbeat.
+     - Report `MULTI_SCREEN` once when `screen.isExtended` is true.
+   - **Warnings:**
+     - After a counted warning, show a modal: "Warning 2 of 3: you left full screen. Return to full screen to continue." with a button that asks for full screen again. Show the warnings count in the header.
+     - When the response says `autoSubmitted`, go to the submitted screen with "Your exam was submitted automatically after 3 warnings."
+   - **Submit:** a confirmation that lists unanswered and flagged questions, then `…/submit`.
+     - When time runs out, submit automatically.
+     - On 409 `DEVICE_REPLACED`, show "This exam was opened on another device. Continue there."
+     - On 409 `SUBMITTED`, go to the submitted screen.
+   - **Submitted screen:** "Submitted. Your tutor will release results." with a dashboard link.
+   - Text in the player must not be selectable (`user-select: none`), except in short-text inputs.
+4. **Result page** `/exams/[id]/result`: score, pass or fail, "Voided" with a calm explanation when voided, and the review only when the API returns it.
+5. **Tutor screens.** Add an **Exams** section in the instructor area (`/instructor/exams`); admins reach it too.
+   - **List** per course with status and counts, and **New exam**.
+   - **Editor:** details and schedule, anti-cheat settings (full screen, block copy/paste, max warnings), and a question editor reusing the quiz editor patterns (`AdminQuizEditorModal`), with **Import from quiz**. Publish and Unpublish.
+   - **Live monitor** (poll every 15 s): who is writing, progress, warnings, and online/offline from `lastSeenAt`. Extra time on a row.
+   - **Results:** the summary, a table with warning and review badges, CSV download, and **Release results** (with a confirmation).
+   - **Session review:** answers against the key, a points override per question, the **event timeline** (time, type, detail, in plain words like "Left full screen for 14 s"), and buttons Clear / Flag / Void with a note. Also Extra attempt.
+   - Warnings are evidence for the tutor to judge, not proof. Word the screens that way.
+
+Check the player and the tutor screens at 375 px and 1366 px. Make sure `npm run build` and lint pass, then commit and push.
+
+### EMS Phase 1 exam tests brief (Copilot)
+
+Branch **`copilot/ems-exams-tests`** off `claude/ems-exams`. Start after Claude says the API and Antigravity's screens are merged into it. Seed in `backend/prisma/e2e-seed.ts`: one exam for the e2e course that is open now (3 questions, `maxWarnings` 2), one upcoming exam, and the seeded tutor assigned to the course.
+
+- **Browser tests (`e2e/exams.spec.ts`):**
+  - **Happy path:** a student sees the exam on `/exams`, can't start without ticking the rules, starts, answers, reloads mid-exam and resumes with answers kept, then submits and sees "results pending".
+  - **Warnings:** after leaving full screen or the tab twice, the paper is auto-submitted, with the message. (Fire `visibilitychange`/`blur` from the page; headless full screen may need stubbing.)
+  - **Second device:** a second browser context resuming the same exam makes the first one show "opened on another device".
+  - **Time-up:** with a 1-minute exam, or an API-shortened deadline, it is submitted automatically.
+  - **Tutor:** the live monitor shows the writer; the results show warnings; voiding a session and releasing results → the student sees their score, or "Voided".
+  - **Phone:** the intro, player and result pages at 375 px with no sideways scroll.
+- **Backend review tests (`backend/src/__tests__/exams-review.test.ts`):**
+  - Exam questions and start responses never contain `correctOption`, `correctOptions`, `acceptedAnswers` or `explanation`.
+  - Answers after the deadline plus the 60 s grace are refused, and the paper holds only what was saved in time.
+  - A stale device token is refused.
+  - Students can't see other students' sessions or results, or results before release.
+  - A tutor of another course gets 403 on `/manage`.
+  - Events are capped per request and per session.
+  - Re-scoring and voiding write audit entries.
+
+Note anything that should change for Claude here rather than editing backend code.
 
 ### Cart UI brief (Antigravity)
 
