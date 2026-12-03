@@ -401,11 +401,10 @@ test("card checkout sends both courses and plans to Paystack without completing 
   await page.goto("/checkout");
   await page.getByRole("radio", { name: "Physical class" }).check();
   await page.getByRole("checkbox").check();
-  await page.waitForFunction(() =>
-    Boolean(
-      (window as Window & { PaystackPop?: unknown }).PaystackPop
-    )
-  );
+  // Paystack's script loads only when the student pays, never on page load.
+  expect(
+    await page.evaluate(() => Boolean((window as Window & { PaystackPop?: unknown }).PaystackPop))
+  ).toBe(false);
 
   const requestPromise = page.waitForRequest(
     (request) =>
