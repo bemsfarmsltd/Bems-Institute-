@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { useLMS } from "@/context/LMSContext";
+import { useCart } from "@/lib/cart";
 import { apiFetch } from "@/lib/api-client";
 import { Button } from "./ui/button";
 import { NotificationBell } from "./NotificationBell";
@@ -29,6 +30,7 @@ import {
   BookOpen,
   CreditCard,
   ShoppingBag,
+  ShoppingCart,
   FileText,
   HelpCircle,
   Edit3,
@@ -44,6 +46,7 @@ export function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
   const { user, isHydrated, logout, courses, enrolledCourseIds, getQuizForCourse } = useLMS();
+  const { count: cartCount } = useCart();
   const myCourse = courses.find((c) => enrolledCourseIds.includes(c.id));
   const myFirstLessonId = myCourse?.modules[0]?.lessons[0]?.id;
   const myQuiz = myCourse ? getQuizForCourse(myCourse.id) : undefined;
@@ -444,6 +447,19 @@ export function Navbar() {
               </button>
             </form>
 
+            <Link
+              href="/cart"
+              aria-label={`Cart, ${cartCount} ${cartCount === 1 ? "course" : "courses"}`}
+              className="m-press relative inline-flex items-center justify-center w-9 h-9 rounded-xl border border-slate-200 bg-white text-[#303654] hover:border-[#AE54C6] hover:text-[#AE54C6] transition-colors shrink-0"
+            >
+              <ShoppingCart className="w-4 h-4" aria-hidden="true" />
+              {cartCount > 0 && (
+                <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#AE54C6] text-white text-[10px] font-extrabold flex items-center justify-center leading-none">
+                  {cartCount}
+                </span>
+              )}
+            </Link>
+
             {isHydrated && user ? (
               <>
                 {user.portals && user.portals.length > 1 && (
@@ -711,6 +727,21 @@ export function Navbar() {
                 >
                   <Trophy className="w-4 h-4 text-[#AE54C6] shrink-0" />
                   <span className="truncate">Leaderboard</span>
+                </Link>
+                <Link
+                  href="/cart"
+                  onClick={() => setMobileMenuOpen(false)}
+                  aria-label={`Cart, ${cartCount} ${cartCount === 1 ? "course" : "courses"}`}
+                  className={`m-press px-3 py-2.5 rounded-xl border flex items-center gap-2 transition-colors ${
+                    isActive("/cart")
+                      ? "bg-[#F7EDF9] border-[#AE54C6]/40 text-[#AE54C6]"
+                      : "bg-[#F5F7F9] border-transparent text-[#24292D] hover:text-[#AE54C6]"
+                  }`}
+                >
+                  <ShoppingCart className="w-4 h-4 text-[#AE54C6] shrink-0" aria-hidden="true" />
+                  <span className="truncate">
+                    Cart{cartCount > 0 ? ` (${cartCount})` : ""}
+                  </span>
                 </Link>
                 {user?.role === "ADMIN" && (
                 <Link
