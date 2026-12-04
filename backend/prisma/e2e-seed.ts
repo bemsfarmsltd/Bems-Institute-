@@ -98,6 +98,158 @@ async function main() {
       }
     });
 
+    const tutor = await prisma.user.findUniqueOrThrow({
+      where: { email: "e2e-tutor@example.test" },
+      select: { id: true }
+    });
+    await prisma.courseInstructor.upsert({
+      where: {
+        userId_courseId: { userId: tutor.id, courseId: course.id }
+      },
+      update: {},
+      create: { userId: tutor.id, courseId: course.id }
+    });
+
+    await prisma.examSession.deleteMany({
+      where: { examId: { in: ["e2e-open-exam", "e2e-upcoming-exam"] } }
+    });
+
+    const openExam = await prisma.exam.upsert({
+      where: { id: "e2e-open-exam" },
+      update: {
+        courseId: course.id,
+        title: "E2E Open Exam",
+        instructions: "Answer the three seeded questions.",
+        durationMinutes: 1,
+        opensAt: new Date(Date.now() - 60 * 60 * 1000),
+        closesAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+        passingScore: 50,
+        maxAttempts: 1,
+        questionsPerPaper: null,
+        shuffleQuestions: false,
+        shuffleOptions: false,
+        showReview: true,
+        requireFullscreen: true,
+        blockCopyPaste: true,
+        maxWarnings: 2,
+        status: "PUBLISHED",
+        publishedAt: new Date(),
+        resultsReleasedAt: null
+      },
+      create: {
+        id: "e2e-open-exam",
+        courseId: course.id,
+        title: "E2E Open Exam",
+        instructions: "Answer the three seeded questions.",
+        durationMinutes: 1,
+        opensAt: new Date(Date.now() - 60 * 60 * 1000),
+        closesAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+        passingScore: 50,
+        maxAttempts: 1,
+        shuffleQuestions: false,
+        shuffleOptions: false,
+        showReview: true,
+        requireFullscreen: true,
+        blockCopyPaste: true,
+        maxWarnings: 2,
+        status: "PUBLISHED",
+        publishedAt: new Date(),
+        createdById: tutor.id
+      }
+    });
+
+    const examQuestions = [
+      {
+        id: "e2e-exam-single",
+        examId: openExam.id,
+        type: "SINGLE",
+        prompt: "E2E exam: which number is four?",
+        options: ["4", "5", "6"],
+        correctOption: 0,
+        correctOptions: [],
+        acceptedAnswers: [],
+        points: 1,
+        order: 1,
+        explanation: "4 is the correct seeded answer."
+      },
+      {
+        id: "e2e-exam-true-false",
+        examId: openExam.id,
+        type: "TRUE_FALSE",
+        prompt: "E2E exam: HTML is markup.",
+        options: ["True", "False"],
+        correctOption: 0,
+        correctOptions: [],
+        acceptedAnswers: [],
+        points: 1,
+        order: 2,
+        explanation: "HTML is markup."
+      },
+      {
+        id: "e2e-exam-short-text",
+        examId: openExam.id,
+        type: "SHORT_TEXT",
+        prompt: "E2E exam: enter the institute name.",
+        options: [],
+        correctOption: 0,
+        correctOptions: [],
+        acceptedAnswers: ["BEMS"],
+        points: 1,
+        order: 3,
+        explanation: "The accepted answer is BEMS."
+      }
+    ];
+    for (const question of examQuestions) {
+      await prisma.examQuestion.upsert({
+        where: { id: question.id },
+        update: question,
+        create: question
+      });
+    }
+
+    await prisma.exam.upsert({
+      where: { id: "e2e-upcoming-exam" },
+      update: {
+        courseId: course.id,
+        title: "E2E Upcoming Exam",
+        instructions: "This exam opens later.",
+        durationMinutes: 30,
+        opensAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+        closesAt: new Date(Date.now() + 26 * 60 * 60 * 1000),
+        passingScore: 50,
+        maxAttempts: 1,
+        shuffleQuestions: true,
+        shuffleOptions: true,
+        showReview: true,
+        requireFullscreen: true,
+        blockCopyPaste: true,
+        maxWarnings: 2,
+        status: "PUBLISHED",
+        publishedAt: new Date(),
+        resultsReleasedAt: null
+      },
+      create: {
+        id: "e2e-upcoming-exam",
+        courseId: course.id,
+        title: "E2E Upcoming Exam",
+        instructions: "This exam opens later.",
+        durationMinutes: 30,
+        opensAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+        closesAt: new Date(Date.now() + 26 * 60 * 60 * 1000),
+        passingScore: 50,
+        maxAttempts: 1,
+        shuffleQuestions: true,
+        shuffleOptions: true,
+        showReview: true,
+        requireFullscreen: true,
+        blockCopyPaste: true,
+        maxWarnings: 2,
+        status: "PUBLISHED",
+        publishedAt: new Date(),
+        createdById: tutor.id
+      }
+    });
+
     const previewModule = await prisma.module.upsert({
       where: { id: "e2e-test-preview-module" },
       update: {
