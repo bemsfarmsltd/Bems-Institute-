@@ -134,8 +134,9 @@ test("student can write, reload mid-exam, and submit with results pending", asyn
   await signInStudent(page);
   await page.goto("/exams");
   await expect(page.getByRole("heading", { name: "My Exams", level: 1 })).toBeVisible();
-  await expect(page.getByText("Open now", { exact: true })).toBeVisible();
-  await expect(page.getByText("Upcoming", { exact: true })).toBeVisible();
+  // "Open now" is also the badge on each open exam, so check the section headings.
+  await expect(page.getByRole("heading", { name: "Open now", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Upcoming", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: OPEN_EXAM_TITLE, level: 3 })).toBeVisible();
 
   await page
@@ -202,8 +203,12 @@ test("second device replaces the first writing tab", async ({ browser }) => {
   await signInStudent(first);
   await startExam(first);
 
+  // The paper is already in progress, so the second device sees Resume, not Start.
   await signInStudent(second);
-  await startExam(second);
+  await second.goto(`/exams/${OPEN_EXAM_ID}`);
+  await second.getByText("I understand and agree to these exam rules.", { exact: true }).click();
+  await second.getByRole("button", { name: "Resume exam", exact: true }).click();
+  await second.waitForURL((url) => url.pathname === `/exams/${OPEN_EXAM_ID}/write`);
 
   await expect(
     first.getByText("This exam was opened on another device. Continue there.", {

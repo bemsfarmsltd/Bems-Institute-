@@ -189,7 +189,8 @@ describe("EMS Phase 1 exam review guarantees", () => {
     });
     const token = start.body.deviceToken as string;
     const sessionId = start.body.sessionId as string;
-    const firstQuestion = start.body.questions[0].id as string;
+    // Questions are shuffled: pick a choice question so option indexes are valid answers.
+    const firstQuestion = (start.body.questions as { id: string; type: string }[]).find((q) => q.type !== "SHORT_TEXT")!.id;
     await student.agent.put(
       `/api/exams/sessions/${sessionId}/answers`,
       { answers: { [firstQuestion]: 1 } },
