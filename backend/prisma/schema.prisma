@@ -143,6 +143,9 @@ model User {
   communityMessageLikes CommunityMessageLike[]
   paymentTransactions  PaymentTransaction[]
   paymentOrders        PaymentOrder[]
+  examsCreated     Exam[]        @relation("ExamsCreated")
+  examSessions     ExamSession[] @relation("ExamSessions")
+  examGrants       ExamGrant[]   @relation("ExamGrants")
   jobPlacements        JobPlacement[]
   reviews              Review[]
   qrCampaigns          QrCampaign[]
@@ -432,6 +435,7 @@ model Course {
   leads Lead[]
   reviews Review[]
   instructors  CourseInstructor[]
+  exams        Exam[]
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
 }
@@ -1244,4 +1248,166 @@ model HeroSlide {
   updatedAt DateTime @updatedAt
 
   @@index([active, order])
+}
+
+// ---- Exams (EMS Phase 1) -------------------------------------------------------
+// Formal, supervised exams beside the practice quizzes (lib/exams.ts,
+// routes/exams.ts, TASKS.md "EMS Phase 1"). The server keeps the window and
+// timer, saves answers as the student goes, submits when time runs out and
+// allows one device at a time. The browser reports integrity events (left
+// full screen, switched tab, copy/paste); warnings can auto-submit, and the
+// tutor reviews each paper's timeline (clear / flag / void). Results stay
+// hidden until the tutor releases them. An exam belongs to a course; schools
+// will hang off courses when other schools are added.
+enum ExamStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum ExamSubmitReason {
+  STUDENT
+  TIME_UP
+  WARNINGS
+  STAFF
+}
+
+enum ExamReview {
+  PENDING
+  CLEAR
+  FLAGGED
+  VOIDED
+}
+
+model Exam {
+  id                String        @id @default(cuid())
+  courseId          String
+  course            Course        @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title             String
+  instructions      String        @default("")
+  durationMinutes   Int
+  // The window in which a paper can be started; a paper's deadline never
+  // passes closesAt (unless a tutor grants extra time).
+  opensAt           DateTime
+  closesAt          DateTime
+  passingScore      Int           @default(50)
+  maxAttempts       Int           @default(1)
+  // Draw this many questions at random from the bank; all when null.
+  questionsPerPaper Int?
+  shuffleQuestions  Boolean       @default(true)
+  shuffleOptions    Boolean       @default(true)
+  // Show right answers and explanations after results are released.
+  showReview        Boolean       @default(false)
+  requireFullscreen Boolean       @default(true)
+  blockCopyPaste    Boolean       @default(true)
+  // Auto-submit when warnings reach this; never when null.
+  maxWarnings       Int?          @default(3)
+  status            ExamStatus    @default(DRAFT)
+  publishedAt       DateTime?
+  resultsReleasedAt DateTime?
+  createdById       String?
+  createdBy         User?         @relation("ExamsCreated", fields: [createdById], references: [id], onDelete: SetNull)
+  questions         ExamQuestion[]
+  sessions          ExamSession[]
+  grants            ExamGrant[]
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  @@index([courseId])
+}
+
+// Same shape as a quiz Question (lib/quiz.ts grades both).
+model ExamQuestion {
+  id              String   @id @default(cuid())
+  examId          String
+  exam            Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  type            String   @default("SINGLE")
+  prompt          String
+  options         String[]
+  correctOption   Int      @default(0)
+  correctOptions  Int[]    @default([])
+  acceptedAnswers String[] @default([])
+  points          Int      @default(1)
+  imageUrl        String?
+  order           Int      @default(0)
+  explanation     String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([examId])
+}
+
+// One attempt at an exam: the paper drawn for the student, answers saved as
+// they go, the device allowed to write it, and (once submitted) the score
+// and the tutor's review.
+model ExamSession {
+  id              String            @id @default(cuid())
+  examId          String
+  exam            Exam              @relation(fields: [examId], references: [id], onDelete: Cascade)
+  userId          String
+  user            User              @relation("ExamSessions", fields: [userId], references: [id], onDelete: Cascade)
+  attemptNo       Int
+  startedAt       DateTime          @default(now())
+  deadline        DateTime
+  // [{ questionId, optionOrder: number[] }]
+  paper           Json
+  answers         Json              @default("{}")
+  answersSavedAt  DateTime?
+  // sha256 of the token the writing tab holds; a resume issues a new one.
+  deviceTokenHash String
+  startIp         String?
+  startUserAgent  String?
+  lastIp          String?
+  lastUserAgent   String?
+  lastSeenAt      DateTime          @default(now())
+  warnings        Int               @default(0)
+  lastWarningAt   DateTime?
+  eventCount      Int               @default(0)
+  submittedAt     DateTime?
+  submitReason    ExamSubmitReason?
+  score           Int?
+  pointsEarned    Int?
+  pointsPossible  Int?
+  passed          Boolean?
+  // { questionId: points } set by the tutor (e.g. a short answer worded differently).
+  overrides       Json?
+  review          ExamReview        @default(PENDING)
+  reviewNote      String?
+  reviewedById    String?
+  reviewedAt      DateTime?
+  events          ExamEvent[]
+
+  @@unique([examId, userId, attemptNo])
+  @@index([examId])
+  @@index([userId])
+}
+
+// The integrity timeline of a paper. `counted` marks the events that added a warning.
+model ExamEvent {
+  id         String      @id @default(cuid())
+  sessionId  String
+  session    ExamSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  type       String
+  at         DateTime
+  receivedAt DateTime    @default(now())
+  counted    Boolean     @default(false)
+  detail     Json?
+
+  @@index([sessionId, at])
+}
+
+// Extra attempts a tutor gave one student (e.g. after a power cut), with an
+// optional later closing time just for them.
+model ExamGrant {
+  id            String    @id @default(cuid())
+  examId        String
+  exam          Exam      @relation(fields: [examId], references: [id], onDelete: Cascade)
+  userId        String
+  user          User      @relation("ExamGrants", fields: [userId], references: [id], onDelete: Cascade)
+  extraAttempts Int       @default(0)
+  closesAt      DateTime?
+  grantedById   String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@unique([examId, userId])
 }

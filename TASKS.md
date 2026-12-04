@@ -8,7 +8,7 @@ section.
 
 | Task | Agent | Branch | Files / areas | Started |
 |---|---|---|---|---|
-| **EMS Phase 1: exam API** (planned; plan and API below): formal exams beside quizzes; server-kept timer and window, saved answers, auto-submit, one device at a time, integrity events and warnings, tutor live monitor, results, review (clear/flag/void), release. No webcam until management approves consent. | Claude Code | `claude/ems-exams` | `backend/` (schema + migration, new `lib/exams.ts`, new `routes/exams.ts`, `app.ts` mount, tests) | 2026-12-03 |
+| **EMS Phase 1: exam API** (built 2026-12-04, 15 tests, full suite 212 passing; plan and API below): formal exams beside quizzes; server-kept timer and window, saved answers, auto-submit, one device at a time, integrity events and warnings, tutor live monitor, results, review (clear/flag/void), release. No webcam until management approves consent. | Claude Code | `claude/ems-exams` | `backend/` (schema + migration `20261206090000_exams`, new `lib/exams.ts`, new `routes/exams.ts`, `app.ts` mount, `__tests__/exams.test.ts`, `__tests__/helpers.ts` (extra headers)) | 2026-12-03 |
 | **EMS Phase 1: exam screens** (briefed below): student exam list, intro with rules, full-screen exam player with browser checks, result page; tutor exam editor, live monitor, results, session review. | Antigravity | `antigravity/ems-exams` (off `claude/ems-exams`) | new `src/app/exams/**`, new `src/app/instructor/exams/**`, new `src/components/exam/**`, dashboard Exams card, `src/types/lms.ts` | 2026-12-03 |
 | **EMS Phase 1: exam tests** (briefed below; starts after API + screens merge): browser tests for writing, warnings, second device, time-up, tutor review and release; backend review tests for answer keys, deadlines, device tokens and access. | Copilot | `copilot/ems-exams-tests` (off `claude/ems-exams`) | `e2e/exams.spec.ts` (new), `backend/src/__tests__/exams-review.test.ts` (new), `backend/prisma/e2e-seed.ts` | 2026-12-03 |
 | **Cart orders + checkout** (merged in PR #27, live 2026-12-03): several courses in one Paystack charge (`PaymentOrder`, `POST /api/payments/order/init`, order-aware /verify, webhook, reconciliation and recheck, tests); cart in the browser (`src/lib/cart.ts`: `useCart`, `useCartLines`, `cart.add/remove/setPlan`); `/checkout` page; `/subscriptions?course=` now adds to the cart and opens checkout (flyer links keep working). No coupons, no tax line, no card fields (Paystack's window only). | Claude Code | `claude/cart-checkout` | `backend/src/lib/payment-orders.ts`, `backend/src/routes/payments.ts`, `backend/src/lib/reconcile.ts`, `backend/src/routes/finance.ts`, `src/lib/cart.ts`, `src/app/checkout/page.tsx`, `src/app/subscriptions/page.tsx` | 2026-12-01 |
@@ -129,6 +129,18 @@ Management wants BEMS to grow into an Educational Management System (roadmap: [B
 - `POST /manage/sessions/:sessionId/extra-time` with `{ minutes }` (only while writing).
 - `POST /manage/:id/extra-attempt` with `{ userId }` (for a power cut, say).
 - `POST /manage/:id/release` makes results visible and tells the students.
+
+**Details settled while building (2026-12-04)** — read these before wiring the screens:
+- **Question options:** each paper question has `options: [{ index, text }]` in display order, as on the quiz page. Send back `index`, not the position.
+- **Keeping the device token:** keep `deviceToken` in sessionStorage. When resuming in the same tab (a reload), send it as `X-Exam-Device` on `POST /:id/start` too, so a reload isn't recorded as a device change. Without it, the resume counts as a new device.
+- **Other start replies:** start returns 201 for a new paper and 200 for a resume. 409 `{ code: "RETRY" }` means two starts collided; try once more. 409 `{ code: "CANNOT_START", state }` comes with a reason to show.
+- **Extra fields** in student responses: `GET /:id` also returns `result` and `serverTime`; the paper also includes `rules`, `startedAt` and `exam: { id, title }`; `/events` also returns `serverTime` and `deadline`, so extra time shows up on the next heartbeat.
+- **Tutor exam responses:** `GET/PATCH /manage/:id` and publish/unpublish return `{ exam }` with every setting, `started` (locked when true), `questionCount` and `questions` (with answer keys, sorted). Question POST/PATCH return `{ question }`.
+- **Session review:** `GET /manage/sessions/:id` returns `{ session, questions, events }`. `questions` uses the quiz review shape (`yourAnswer`, `correctAnswer`, `points`, `pointsEarned`, `explanation`), and `session` includes the start and last IP and browser. In PATCH, an override of `null` removes it, and `review: "PENDING"` resets the review.
+- **Live monitor:** `GET /manage/:id/live` also returns `serverTime`. Results `summary` also has `voided` and `resultsReleasedAt`, and `average`/`passRate` leave out voided papers (null when there are none).
+- **Which paper counts:** with several attempts, a student's result is their best paper that isn't voided.
+- **Release:** refused while anyone is writing, and refused while the window is still open on exams with `showReview` on. After release, the exam is closed to new attempts.
+- **Who can do what:** only student accounts write exams; tutors and admins get 403. `/manage` is for tutors assigned to the course and for admins.
 
 **Student-facing rules text.** The UI shows this before Start, with a required checkbox; management may adjust it:
 

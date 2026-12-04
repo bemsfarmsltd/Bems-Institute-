@@ -24,9 +24,10 @@ export class SessionAgent {
     }
   }
 
-  async post(path: string, body?: Record<string, unknown>) {
+  async post(path: string, body?: Record<string, unknown>, headers: Record<string, string> = {}) {
     const req = request(app).post(path);
     if (this.cookie) req.set("Cookie", this.cookie);
+    for (const [k, v] of Object.entries(headers)) req.set(k, v);
     const res = body !== undefined ? await req.send(body) : await req.send();
     this.capture(res);
     return res;
@@ -40,9 +41,10 @@ export class SessionAgent {
     return res;
   }
 
-  async put(path: string, body?: Record<string, unknown>) {
+  async put(path: string, body?: Record<string, unknown>, headers: Record<string, string> = {}) {
     const req = request(app).put(path);
     if (this.cookie) req.set("Cookie", this.cookie);
+    for (const [k, v] of Object.entries(headers)) req.set(k, v);
     const res = body !== undefined ? await req.send(body) : await req.send();
     this.capture(res);
     return res;
