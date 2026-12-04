@@ -474,13 +474,22 @@ export function ExamPlayer({ examId }: { examId: string }) {
     typeof document !== "undefined" &&
     typeof document.documentElement.requestFullscreen === "function";
 
+  // Only on load (a reload drops full screen): later exits are warnings. The
+  // prompt never traps the student: its button closes it even if the browser
+  // refuses full screen.
+  const sessionIdForPrompt = paper?.sessionId;
   useEffect(() => {
-    if (!paper || endedRef.current || !fullscreenRequired) return;
-    const sync = () => setNeedsFullscreen(!document.fullscreenElement);
-    sync();
-    document.addEventListener("fullscreenchange", sync);
-    return () => document.removeEventListener("fullscreenchange", sync);
-  }, [paper, fullscreenRequired]);
+    if (!sessionIdForPrompt || endedRef.current || !fullscreenRequired) return;
+    const t = window.setTimeout(() => setNeedsFullscreen(!document.fullscreenElement), 0);
+    const onChange = () => {
+      if (document.fullscreenElement) setNeedsFullscreen(false);
+    };
+    document.addEventListener("fullscreenchange", onChange);
+    return () => {
+      window.clearTimeout(t);
+      document.removeEventListener("fullscreenchange", onChange);
+    };
+  }, [sessionIdForPrompt, fullscreenRequired]);
 
   // Browser integrity listeners
   useEffect(() => {
@@ -561,6 +570,7 @@ export function ExamPlayer({ examId }: { examId: string }) {
 
   const requestFullscreenAgain = async () => {
     setWarningModal(null);
+    setNeedsFullscreen(false);
     if (fullscreenRequired) {
       try {
         await document.documentElement.requestFullscreen();

@@ -156,6 +156,8 @@ test("student can write, reload mid-exam, and submit with results pending", asyn
   await page.getByRole("radio", { name: "4", exact: true }).check();
   await expect(page.getByText(/Saved/)).toBeVisible();
   await page.reload();
+  // A reload drops full screen; the player asks the student to go back in.
+  await page.getByRole("button", { name: "Enter full screen", exact: true }).click({ timeout: 5_000 }).catch(() => {});
   await expect(page.getByRole("radio", { name: "4", exact: true })).toBeChecked();
 
   await page.getByRole("button", { name: "Next", exact: true }).click();
