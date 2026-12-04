@@ -24,7 +24,8 @@ import {
   Video,
   Filter,
   Search,
-  UserCheck
+  UserCheck,
+  ClipboardList
 } from "lucide-react";
 
 function InstructorDashboardContent() {
@@ -95,6 +96,12 @@ function InstructorDashboardContent() {
               <Link href="/instructor/attendance">
                 <Button variant="outline" className="bg-white text-[#303654] hover:text-[#AE54C6] hover:bg-[#FAF8FF] hover:border-[#AE54C6] font-bold text-xs shadow-xs">
                   <UserCheck className="w-4 h-4 mr-1.5 text-[#AE54C6]" /> Attendance
+                </Button>
+              </Link>
+
+              <Link href="/instructor/exams">
+                <Button variant="outline" className="bg-white text-[#303654] hover:text-[#AE54C6] hover:bg-[#FAF8FF] hover:border-[#AE54C6] font-bold text-xs shadow-xs">
+                  <ClipboardList className="w-4 h-4 mr-1.5 text-[#AE54C6]" /> Exams
                 </Button>
               </Link>
 
