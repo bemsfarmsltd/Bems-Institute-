@@ -11,7 +11,6 @@ import { apiFetch } from "@/lib/api-client";
 import type { ManageExamDetail, ManageExamQuestion } from "@/types/lms";
 import {
   Activity,
-  AlertTriangle,
   ArrowDown,
   ArrowLeft,
   ArrowUp,
@@ -147,6 +146,7 @@ function ExamEditorContent({ examId }: { examId: string }) {
 
       const res = await apiFetch(`/api/exams/manage/${exam.id}`, {
         method: "PATCH",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body)
       });
       const data = await res.json().catch(() => ({}));
@@ -221,6 +221,7 @@ function ExamEditorContent({ examId }: { examId: string }) {
     try {
       const res = await apiFetch(`/api/exams/manage/${exam.id}/questions`, {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           type: qType,
           prompt: qPrompt.trim(),
@@ -271,6 +272,7 @@ function ExamEditorContent({ examId }: { examId: string }) {
     ids.splice(target, 0, moved);
     const res = await apiFetch(`/api/exams/manage/${exam.id}/order`, {
       method: "PUT",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ids })
     });
     if (res.ok) await loadExam();
@@ -283,6 +285,7 @@ function ExamEditorContent({ examId }: { examId: string }) {
     try {
       const res = await apiFetch(`/api/exams/manage/${exam.id}/import-quiz`, {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ quizId: importQuizId })
       });
       const data = await res.json().catch(() => ({}));

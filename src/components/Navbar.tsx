@@ -425,7 +425,7 @@ export function Navbar() {
           </nav>
 
           {/* Right Search Input + User / Auth Actions */}
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             {/* Eduport Navbar Search Input */}
             <form
               onSubmit={handleNavSearch}
@@ -484,9 +484,12 @@ export function Navbar() {
                     href="/dashboard#your-progress"
                     className="m-press inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#F7EDF9] border border-[#E5C8ED] text-[11px] font-extrabold text-[#303654] hover:border-[#AE54C6] shrink-0"
                     title="Your XP and level"
+                    aria-label={`${navPoints.totalXp} XP, level ${navPoints.level}`}
                   >
                     <span aria-hidden="true">⚡</span>
-                    <span>
+                    {/* Phones show just the number so the menu button fits at 375px. */}
+                    <span aria-hidden="true" className="sm:hidden">{navPoints.totalXp}</span>
+                    <span aria-hidden="true" className="hidden sm:inline">
                       {navPoints.totalXp} XP · Lv {navPoints.level}
                     </span>
                   </Link>

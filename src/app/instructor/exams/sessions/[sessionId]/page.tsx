@@ -28,9 +28,10 @@ function formatAns(
   if (val === null || val === undefined) return "No answer";
   if (typeof val === "string") return val.trim() || "No answer";
   if (Array.isArray(val)) {
-    return val.length
-      ? val.map((i) => options[i] ?? `Option ${i + 1}`).join(", ")
-      : "No answer";
+    if (!val.length) return "No answer";
+    // Short-text keys are the accepted answers themselves.
+    if (val.every((v) => typeof v === "string")) return (val as unknown as string[]).join(" / ");
+    return val.map((i) => options[i] ?? `Option ${i + 1}`).join(", ");
   }
   return options[val] ?? `Option ${val + 1}`;
 }
@@ -94,6 +95,7 @@ function SessionReviewContent({ sessionId }: { sessionId: string }) {
     try {
       const res = await apiFetch(`/api/exams/manage/sessions/${sessionId}`, {
         method: "PATCH",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...(review ? { review } : {}),
           note,
@@ -189,7 +191,7 @@ function SessionReviewContent({ sessionId }: { sessionId: string }) {
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-extrabold text-[#AE54C6]">
-                        Question {idx + 1} ({q.points} marks)
+                        Question {idx + 1} ({q.points} {q.points === 1 ? "mark" : "marks"})
                       </span>
                       <div className="flex items-center gap-2 text-xs">
                         <label className="font-semibold text-[#645F80]">

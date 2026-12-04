@@ -84,6 +84,7 @@ function InstructorExamsContent() {
     try {
       const res = await apiFetch("/api/exams/manage", {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           courseId: selectedCourseId,
           title: title.trim(),

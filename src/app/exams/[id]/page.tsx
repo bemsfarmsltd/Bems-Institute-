@@ -107,7 +107,7 @@ export default function ExamIntroPage({
 
       const res = await apiFetch(`/api/exams/${exam.id}/start`, {
         method: "POST",
-        headers,
+        headers: { "Content-Type": "application/json", ...headers },
         body: JSON.stringify({ agreedToRules: true })
       });
       const data = await res.json().catch(() => ({}));

@@ -25,6 +25,8 @@ function formatReviewAnswer(
   if (typeof val === "string") return val.trim() || "No answer";
   if (Array.isArray(val)) {
     if (val.length === 0) return "No answer";
+    // Short-text keys are the accepted answers themselves.
+    if (val.every((v) => typeof v === "string")) return (val as unknown as string[]).join(" / ");
     return val.map((idx) => options[idx] ?? `Option ${idx + 1}`).join(", ");
   }
   return options[val] ?? `Option ${val + 1}`;

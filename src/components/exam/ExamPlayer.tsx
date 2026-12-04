@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/api-client";
 import {
   clearExamStorage,
@@ -77,6 +78,9 @@ function warningReasonText(type: ExamEventType): string {
 }
 
 export function ExamPlayer({ examId }: { examId: string }) {
+  const router = useRouter();
+  // A reload drops full screen; ask the student to go back in (not a warning).
+  const [needsFullscreen, setNeedsFullscreen] = useState(false);
   const [paper, setPaper] = useState<ExamStartResponse | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -114,6 +118,7 @@ export function ExamPlayer({ examId }: { examId: string }) {
   const tokenRef = useRef<string | null>(null);
   const sessionIdRef = useRef<string | null>(null);
   const endedRef = useRef(false);
+  const unloadingRef = useRef(false);
   const announced5mRef = useRef(false);
   const announced1mRef = useRef(false);
   const autoSubmittedTimeRef = useRef(false);
@@ -136,12 +141,20 @@ export function ExamPlayer({ examId }: { examId: string }) {
       // Always call start/resume with stored X-Exam-Device so reload resumes cleanly
       // and updates serverTime/deadline, or falls back to cached paper if offline.
       try {
+        if (!savedToken) {
+          const info = await apiFetch(`/api/exams/${examId}`);
+          const infoData = await info.json().catch(() => ({}));
+          if (!info.ok || !infoData.inProgress) {
+            router.replace(`/exams/${examId}`);
+            return;
+          }
+        }
         const headers: Record<string, string> = {};
         if (savedToken) headers["X-Exam-Device"] = savedToken;
 
         const res = await apiFetch(`/api/exams/${examId}/start`, {
           method: "POST",
-          headers,
+          headers: { "Content-Type": "application/json", ...headers },
           body: JSON.stringify({ agreedToRules: true })
         });
         const data = await res.json().catch(() => ({}));
@@ -155,7 +168,7 @@ export function ExamPlayer({ examId }: { examId: string }) {
             }
             return;
           }
-          if (cached && active) {
+          if (res.status >= 500 && cached && active) {
             setPaper(cached);
             setAnswers(cached.answers ?? {});
             setWarnings(cached.warnings ?? 0);
@@ -163,9 +176,11 @@ export function ExamPlayer({ examId }: { examId: string }) {
             tokenRef.current = cached.deviceToken;
             sessionIdRef.current = cached.sessionId;
             syncClock(cached.serverTime, cached.deadline);
+            setSaveStatus("offline");
             setLoading(false);
             return;
           }
+          if (res.status === 409 || res.status === 403 || res.status === 404) clearExamStorage(examId);
           if (active) {
             setLoadError(data.error || "Could not load your exam paper.");
             setLoading(false);
@@ -209,7 +224,7 @@ export function ExamPlayer({ examId }: { examId: string }) {
     return () => {
       active = false;
     };
-  }, [examId, syncClock]);
+  }, [examId, router, syncClock]);
 
   const handleTerminalConflict = useCallback(
     (code?: string) => {
@@ -237,7 +252,7 @@ export function ExamPlayer({ examId }: { examId: string }) {
     try {
       const res = await apiFetch(`/api/exams/sessions/${sid}/answers`, {
         method: "PUT",
-        headers: { "X-Exam-Device": token },
+        headers: { "Content-Type": "application/json", "X-Exam-Device": token },
         body: JSON.stringify({ answers: pending })
       });
       const data = await res.json().catch(() => ({}));
@@ -284,7 +299,7 @@ export function ExamPlayer({ examId }: { examId: string }) {
       try {
         const res = await apiFetch(`/api/exams/sessions/${sid}/events`, {
           method: "POST",
-          headers: { "X-Exam-Device": token },
+          headers: { "Content-Type": "application/json", "X-Exam-Device": token },
           body: JSON.stringify({ events: batch })
         });
         const data = await res.json().catch(() => ({}));
@@ -358,7 +373,7 @@ export function ExamPlayer({ examId }: { examId: string }) {
       try {
         const res = await apiFetch(`/api/exams/sessions/${sid}/submit`, {
           method: "POST",
-          headers: { "X-Exam-Device": token },
+          headers: { "Content-Type": "application/json", "X-Exam-Device": token },
           body: JSON.stringify({ answers: answersRef.current })
         });
         const data = await res.json().catch(() => ({}));
@@ -454,6 +469,19 @@ export function ExamPlayer({ examId }: { examId: string }) {
     }
   }, [paper, recordEvent]);
 
+  const fullscreenRequired =
+    !!paper?.rules.requireFullscreen &&
+    typeof document !== "undefined" &&
+    typeof document.documentElement.requestFullscreen === "function";
+
+  useEffect(() => {
+    if (!paper || endedRef.current || !fullscreenRequired) return;
+    const sync = () => setNeedsFullscreen(!document.fullscreenElement);
+    sync();
+    document.addEventListener("fullscreenchange", sync);
+    return () => document.removeEventListener("fullscreenchange", sync);
+  }, [paper, fullscreenRequired]);
+
   // Browser integrity listeners
   useEffect(() => {
     if (!paper || endedRef.current) return;
@@ -463,8 +491,11 @@ export function ExamPlayer({ examId }: { examId: string }) {
         recordEvent("FULLSCREEN_EXIT", undefined, true);
       }
     };
+    const onPageHide = () => {
+      unloadingRef.current = true;
+    };
     const onVisibilityChange = () => {
-      if (document.visibilityState === "hidden") {
+      if (document.visibilityState === "hidden" && !unloadingRef.current) {
         recordEvent("TAB_HIDDEN", undefined, true);
       }
     };
@@ -502,6 +533,8 @@ export function ExamPlayer({ examId }: { examId: string }) {
     };
 
     document.addEventListener("fullscreenchange", onFullscreenChange);
+    window.addEventListener("beforeunload", onPageHide);
+    window.addEventListener("pagehide", onPageHide);
     document.addEventListener("visibilitychange", onVisibilityChange);
     window.addEventListener("blur", onBlur);
     document.addEventListener("copy", onCopy);
@@ -513,6 +546,8 @@ export function ExamPlayer({ examId }: { examId: string }) {
 
     return () => {
       document.removeEventListener("fullscreenchange", onFullscreenChange);
+      window.removeEventListener("beforeunload", onPageHide);
+      window.removeEventListener("pagehide", onPageHide);
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("blur", onBlur);
       document.removeEventListener("copy", onCopy);
@@ -526,7 +561,7 @@ export function ExamPlayer({ examId }: { examId: string }) {
 
   const requestFullscreenAgain = async () => {
     setWarningModal(null);
-    if (typeof document.documentElement.requestFullscreen === "function") {
+    if (fullscreenRequired) {
       try {
         await document.documentElement.requestFullscreen();
       } catch {
@@ -797,7 +832,7 @@ export function ExamPlayer({ examId }: { examId: string }) {
             <p className="text-sm text-[#4A4568]">
               Warning {warningModal.warnings}
               {maxWarnings !== null ? ` of ${maxWarnings}` : ""}: {warningModal.reason}.
-              Return to full screen to continue.
+              {fullscreenRequired ? " Return to full screen to continue." : " Stay on this page until you submit."}
             </p>
             <button
               type="button"
@@ -805,7 +840,33 @@ export function ExamPlayer({ examId }: { examId: string }) {
               className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl bg-[#303654] text-white text-sm font-bold cursor-pointer"
             >
               <Maximize2 className="w-4 h-4" aria-hidden="true" />
-              Return to full screen
+              {fullscreenRequired ? "Return to full screen" : "Continue writing"}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Back to full screen after a reload (no warning) */}
+      {needsFullscreen && !warningModal && !confirmSubmitOpen && (
+        <div className="fixed inset-0 z-40 bg-[#303654]/90 flex items-center justify-center p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="exam-fullscreen-title"
+            className="max-w-md w-full rounded-2xl bg-white p-6 space-y-4 shadow-2xl text-center"
+          >
+            <Maximize2 className="w-10 h-10 text-[#AE54C6] mx-auto" aria-hidden="true" />
+            <h2 id="exam-fullscreen-title" className="font-display text-lg font-black text-[#303654]">
+              This exam is written in full screen
+            </h2>
+            <p className="text-sm text-[#4A4568]">Your answers are saved. Go back to full screen to carry on.</p>
+            <button
+              type="button"
+              onClick={requestFullscreenAgain}
+              className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl bg-[#303654] text-white text-sm font-bold cursor-pointer"
+            >
+              <Maximize2 className="w-4 h-4" aria-hidden="true" />
+              Enter full screen
             </button>
           </div>
         </div>

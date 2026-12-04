@@ -92,6 +92,7 @@ function ExamResultsContent({ examId }: { examId: string }) {
     try {
       const res = await apiFetch(`/api/exams/manage/${examId}/extra-attempt`, {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ userId })
       });
       const json = await res.json().catch(() => ({}));
