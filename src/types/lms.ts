@@ -939,4 +939,264 @@ export interface ReconciliationResponse {
   bankTransfers: ReconciliationRow[];
 }
 
+// ---- EMS Phase 1: Formal Online Exams ------------------------------------------
+
+export type ExamState =
+  | "upcoming"
+  | "open"
+  | "in_progress"
+  | "submitted"
+  | "missed"
+  | "released";
+
+export type ExamReviewStatus = "PENDING" | "CLEAR" | "FLAGGED" | "VOIDED";
+
+export type ExamEventType =
+  | "FULLSCREEN_EXIT"
+  | "TAB_HIDDEN"
+  | "WINDOW_BLUR"
+  | "COPY"
+  | "CUT"
+  | "PASTE"
+  | "CONTEXT_MENU"
+  | "SHORTCUT"
+  | "PRINT"
+  | "FULLSCREEN_UNSUPPORTED"
+  | "RESIZE"
+  | "MULTI_SCREEN"
+  | "DEVICE_CHANGE"
+  | "IP_CHANGE"
+  | "OFFLINE_GAP"
+  | "AUTO_SUBMIT";
+
+export interface ExamRules {
+  requireFullscreen: boolean;
+  blockCopyPaste: boolean;
+  maxWarnings: number | null;
+}
+
+export interface StudentExamListItem {
+  id: string;
+  title: string;
+  course: { id: string; title: string; slug: string };
+  opensAt: string;
+  closesAt: string;
+  durationMinutes: number;
+  questionCount: number;
+  state: ExamState;
+  attemptsLeft: number;
+  result: { score: number | null; passed: boolean; voided: boolean } | null;
+}
+
+export interface StudentExamDetail {
+  id: string;
+  title: string;
+  instructions: string;
+  course: { id: string; title: string; slug: string } | null;
+  opensAt: string;
+  closesAt: string;
+  durationMinutes: number;
+  questionCount: number;
+  passingScore: number;
+  maxAttempts: number;
+  attemptsUsed: number;
+  attemptsLeft: number;
+  rules: ExamRules;
+  state: ExamState;
+  canStart: boolean;
+  blockedReason: string | null;
+  inProgress: { sessionId: string; deadline: string } | null;
+  result: { score: number | null; passed: boolean; voided: boolean } | null;
+  serverTime: string;
+}
+
+export interface ExamPaperQuestion {
+  id: string;
+  type: "SINGLE" | "MULTIPLE" | "TRUE_FALSE" | "SHORT_TEXT";
+  prompt: string;
+  options: { index: number; text: string }[];
+  imageUrl: string | null;
+  points: number;
+}
+
+export type ExamAnswerValue = number | number[] | string;
+
+export interface ExamStartResponse {
+  sessionId: string;
+  deviceToken: string;
+  startedAt: string;
+  deadline: string;
+  serverTime: string;
+  warnings: number;
+  maxWarnings: number | null;
+  rules: ExamRules;
+  exam: { id: string; title: string };
+  questions: ExamPaperQuestion[];
+  answers: Record<string, ExamAnswerValue>;
+}
+
+export interface ExamReviewItem {
+  questionId: string;
+  type: "SINGLE" | "MULTIPLE" | "TRUE_FALSE" | "SHORT_TEXT";
+  prompt: string;
+  options: string[];
+  imageUrl: string | null;
+  points: number;
+  pointsEarned: number;
+  isCorrect: boolean;
+  yourAnswer: ExamAnswerValue | null;
+  correctAnswer: ExamAnswerValue;
+  explanation: string;
+}
+
+export interface ExamResultResponse {
+  examId: string;
+  title: string;
+  passingScore: number;
+  voided: boolean;
+  score: number | null;
+  passed: boolean;
+  pointsEarned: number | null;
+  pointsPossible: number;
+  submittedAt: string | null;
+  submitReason: string | null;
+  review: ExamReviewItem[] | null;
+}
+
+export interface ManageExamSummary {
+  id: string;
+  title: string;
+  course: { id: string; title: string; slug: string };
+  status: "DRAFT" | "PUBLISHED";
+  opensAt: string;
+  closesAt: string;
+  durationMinutes: number;
+  questionCount: number;
+  resultsReleasedAt: string | null;
+  started: number;
+  writing: number;
+  submitted: number;
+  flagged: number;
+}
+
+export interface ManageExamQuestion {
+  id: string;
+  type: "SINGLE" | "MULTIPLE" | "TRUE_FALSE" | "SHORT_TEXT";
+  prompt: string;
+  options: string[];
+  correctOption: number;
+  correctOptions: number[];
+  acceptedAnswers: string[];
+  points: number;
+  explanation: string;
+  imageUrl: string | null;
+  order: number;
+}
+
+export interface ManageExamDetail {
+  id: string;
+  courseId: string;
+  title: string;
+  instructions: string;
+  durationMinutes: number;
+  opensAt: string;
+  closesAt: string;
+  passingScore: number;
+  maxAttempts: number;
+  questionsPerPaper: number | null;
+  shuffleQuestions: boolean;
+  shuffleOptions: boolean;
+  showReview: boolean;
+  requireFullscreen: boolean;
+  blockCopyPaste: boolean;
+  maxWarnings: number | null;
+  status: "DRAFT" | "PUBLISHED";
+  publishedAt: string | null;
+  resultsReleasedAt: string | null;
+  started: boolean;
+  questionCount: number;
+  questions: ManageExamQuestion[];
+}
+
+export interface ManageExamLiveWriter {
+  sessionId: string;
+  student: { id: string; name: string };
+  attemptNo: number;
+  startedAt: string;
+  deadline: string;
+  answered: number;
+  total: number;
+  warnings: number;
+  lastSeenAt: string;
+  online: boolean;
+}
+
+export interface ManageExamLiveResponse {
+  serverTime: string;
+  writing: ManageExamLiveWriter[];
+  submitted: number;
+  notStarted: number;
+}
+
+export interface ManageExamResultRow {
+  sessionId: string;
+  student: { id: string; name: string };
+  attemptNo: number;
+  startedAt: string;
+  submittedAt: string | null;
+  submitReason: string | null;
+  score: number | null;
+  passed: boolean | null;
+  warnings: number;
+  review: ExamReviewStatus;
+}
+
+export interface ManageExamResultsResponse {
+  summary: {
+    submitted: number;
+    average: number | null;
+    passRate: number | null;
+    flagged: number;
+    voided: number;
+    resultsReleasedAt: string | null;
+  };
+  rows: ManageExamResultRow[];
+}
+
+export interface ManageExamSessionDetail {
+  session: {
+    id: string;
+    examId: string;
+    examTitle: string;
+    student: { id: string; name: string } | null;
+    attemptNo: number;
+    startedAt: string;
+    deadline: string;
+    submittedAt: string | null;
+    submitReason: string | null;
+    score: number | null;
+    passed: boolean | null;
+    pointsEarned: number | null;
+    pointsPossible: number | null;
+    warnings: number;
+    review: ExamReviewStatus;
+    reviewNote: string | null;
+    reviewedAt: string | null;
+    startIp: string | null;
+    lastIp: string | null;
+    startUserAgent: string | null;
+    lastUserAgent: string | null;
+    lastSeenAt: string;
+    overrides: Record<string, number>;
+  };
+  questions: ExamReviewItem[];
+  events: {
+    id: string;
+    type: ExamEventType | string;
+    at: string;
+    counted: boolean;
+    detail: Record<string, unknown> | null;
+  }[];
+}
+
 
