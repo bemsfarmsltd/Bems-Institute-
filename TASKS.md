@@ -8,9 +8,12 @@ section.
 
 | Task | Agent | Branch | Files / areas | Started |
 |---|---|---|---|---|
-| **EMS Phase 1: exam API** (built 2026-12-04, 15 tests, full suite 212 passing; plan and API below): formal exams beside quizzes; server-kept timer and window, saved answers, auto-submit, one device at a time, integrity events and warnings, tutor live monitor, results, review (clear/flag/void), release. No webcam until management approves consent. | Claude Code | `claude/ems-exams` | `backend/` (schema + migration `20261206090000_exams`, new `lib/exams.ts`, new `routes/exams.ts`, `app.ts` mount, `__tests__/exams.test.ts`, `__tests__/helpers.ts` (extra headers)) | 2026-12-03 |
-| **EMS Phase 1: exam screens** (done; merged into `claude/ems-exams`, browser-QA'd and fixed by Claude, see "Exam screens QA"): built `/exams`, `/exams/[id]` (intro, device check, rules), `/exams/[id]/write` (full-screen player, server-synced timer, 1s autosave, 20s heartbeat, integrity checks, warning modals, auto-submit), `/exams/[id]/result`, dashboard Exams card & links, and `/instructor/exams/**` (list, editor + quiz import + publish, 15s live monitor + extra time, results + CSV + release + extra attempt, session review + overrides + timeline). | Antigravity | `antigravity/ems-exams` (off `claude/ems-exams`) | new `src/app/exams/**`, new `src/app/instructor/exams/**`, new `src/components/exam/**`, dashboard Exams card, `src/types/lms.ts` | 2026-12-03 |
-| **EMS Phase 1: exam tests** (added browser and backend review coverage; local runtime blocked by test database access): browser tests for writing, warnings, second device, time-up, tutor review and release; backend review tests for answer keys, deadlines, device tokens and access. | Copilot | `copilot/ems-exams-tests` (off `claude/ems-exams`) | `e2e/exams.spec.ts` (new), `backend/src/__tests__/exams-review.test.ts` (new), `backend/prisma/e2e-seed.ts` | 2026-12-04 |
+| **EMS Phase 2: classroom + Google Meet API** (planned; plan and API below): classroom per course (stream, comments, materials, people, my attendance), Meet rooms created per class via the Meet API (manual links when Google isn't set up), join through the site, attendance suggestions from Meet's list that tutors confirm, recordings found for tutors to publish, admin integration status. | Claude Code | `claude/ems-classroom` | `backend/` (schema + migration, new `lib/google-meet.ts`, new `lib/classroom.ts`, new `routes/classroom.ts`, `routes/attendance.ts`, `lib/live-sessions.ts`, `routes/admin.ts`, `routes/jobs.ts`, tests) | 2026-12-04 |
+| **EMS Phase 2: classroom screens** (briefed below): `/classroom`, `/classroom/[slug]` (stream, live classes with Join, materials, people, my attendance), tutor Meet toggle + attendance suggestions + publish recording, admin Integrations card, dashboard card. | Antigravity | `antigravity/ems-classroom` (off `claude/ems-classroom`) | new `src/app/classroom/**`, new `src/components/classroom/**`, `src/app/instructor/attendance/page.tsx`, `src/app/admin/page.tsx` (Integrations card), dashboard card, course page link, `src/types/lms.ts` | 2026-12-04 |
+| **EMS Phase 2: classroom tests** (briefed below; starts after API + screens merge): classroom browser tests and backend review tests with Google mocked. | Copilot | `copilot/ems-classroom-tests` (off `claude/ems-classroom`) | `e2e/classroom.spec.ts` (new), `backend/src/__tests__/classroom-review.test.ts` (new), `backend/prisma/e2e-seed.ts` | 2026-12-04 |
+| **EMS Phase 1: exam API** (merged in PR #28, live 2026-12-04): formal exams beside quizzes; server-kept timer and window, saved answers, auto-submit, one device at a time, integrity events and warnings, tutor live monitor, results, review (clear/flag/void), release. No webcam until management approves consent. | Claude Code | `claude/ems-exams` | `backend/` (schema + migration `20261206090000_exams`, new `lib/exams.ts`, new `routes/exams.ts`, `app.ts` mount, `__tests__/exams.test.ts`, `__tests__/helpers.ts` (extra headers)) | 2026-12-03 |
+| **EMS Phase 1: exam screens** (merged in PR #28, live 2026-12-04): built `/exams`, `/exams/[id]` (intro, device check, rules), `/exams/[id]/write` (full-screen player, server-synced timer, 1s autosave, 20s heartbeat, integrity checks, warning modals, auto-submit), `/exams/[id]/result`, dashboard Exams card & links, and `/instructor/exams/**` (list, editor + quiz import + publish, 15s live monitor + extra time, results + CSV + release + extra attempt, session review + overrides + timeline). | Antigravity | `antigravity/ems-exams` (off `claude/ems-exams`) | new `src/app/exams/**`, new `src/app/instructor/exams/**`, new `src/components/exam/**`, dashboard Exams card, `src/types/lms.ts` | 2026-12-03 |
+| **EMS Phase 1: exam tests** (merged in PR #28): browser tests for writing, warnings, second device, time-up, tutor review and release; backend review tests for answer keys, deadlines, device tokens and access. | Copilot | `copilot/ems-exams-tests` (off `claude/ems-exams`) | `e2e/exams.spec.ts` (new), `backend/src/__tests__/exams-review.test.ts` (new), `backend/prisma/e2e-seed.ts` | 2026-12-04 |
 | **Cart orders + checkout** (merged in PR #27, live 2026-12-03): several courses in one Paystack charge (`PaymentOrder`, `POST /api/payments/order/init`, order-aware /verify, webhook, reconciliation and recheck, tests); cart in the browser (`src/lib/cart.ts`: `useCart`, `useCartLines`, `cart.add/remove/setPlan`); `/checkout` page; `/subscriptions?course=` now adds to the cart and opens checkout (flyer links keep working). No coupons, no tax line, no card fields (Paystack's window only). | Claude Code | `claude/cart-checkout` | `backend/src/lib/payment-orders.ts`, `backend/src/routes/payments.ts`, `backend/src/lib/reconcile.ts`, `backend/src/routes/finance.ts`, `src/lib/cart.ts`, `src/app/checkout/page.tsx`, `src/app/subscriptions/page.tsx` | 2026-12-01 |
 | **Cart page, order-complete page, cart buttons** (merged in PR #27, live 2026-12-03): built `/cart` (course rows with per-course full/3-part plan toggle, Remove, blocked status, Order details summary), `/order-complete` (green tick, order list, "What happens next"), navbar cart icon + count badge, and "Add to cart" / checkout hooks on `/courses/[slug]` and `CatalogueCourseCard`. | Antigravity | `antigravity/cart-ui` (branch off `claude/cart-checkout`) | `src/app/cart/page.tsx`, `src/app/order-complete/page.tsx`, `src/components/Navbar.tsx` (cart icon only), `src/app/courses/[slug]/page.tsx` (price card buttons only), `src/components/CatalogueCourseCard.tsx` | 2026-12-01 |
 | **Cart and checkout browser tests** (merged in PR #27): cart persistence, checkout validation and payment, real two-course bank transfer, flyer redirect, and phone layouts. | Copilot | `copilot/cart-e2e` (branch off `claude/cart-checkout`) | `e2e/cart-checkout.spec.ts` (new), `backend/prisma/e2e-seed.ts` (synthetic bank details and distinct installment pricing) | 2026-12-03 |
@@ -58,6 +61,124 @@ section.
 | **My Space API, Phase 1** (done; Codex findings fixed in fee8b17; browser-tested with the UI, awaiting merge): welcome-setup answers saved privately; one `GET /api/lms/my-space` with first name + Lagos-time greeting, per course tutor / class type / cohort countdown / progress / next lesson / next live class / latest feedback, this week's study time vs the student's own weekly hours, streak. Also: the student live-classes list no longer gives meeting links to unpaid registrations. API below. | Claude Code | `claude/my-space` | `backend/` (schema + migration, `lib/my-space.ts`, `routes/lms.ts`, `routes/attendance.ts`) | 2026-11-16 |
 | **My Space UI, Phase 1** (done, browser-tested end to end at 375px + desktop, awaiting merge): welcome setup, personal dashboard header, Continue-where-you-left-off, personal home for signed-in students, fix the 375px dashboard header overlap. Per the API below. | Antigravity | `antigravity/my-space-ui`, off `claude/my-space` | `src/app/dashboard/page.tsx`, new `src/app/welcome/page.tsx`, `src/app/page.tsx` / `src/components/Hero.tsx`, `src/context/LMSContext.tsx` | 2026-11-16 |
 | **Personalisation audit + My Space review** (done; 2 findings fixed): (1) walk the whole student journey (sign up → register → pay → confirmed → learn → feedback) at 375px and desktop, and list every spot that feels generic or impersonal (same for everyone, placeholder people/numbers, "Student" instead of their name, fake activity), with file:line and a one-line fix; (2) review `claude/my-space` for privacy (no other student's data, no meeting/lesson links before confirmation, staff behaviour) and the Lagos week/greeting edge cases; add tests in `backend/src/__tests__/` | Codex | `codex/my-space-review` | Read all; write `backend/src/__tests__/` + notes here | 2026-11-16 |
+
+### EMS Phase 2: online classroom + Google Meet (plan and API, Claude Code)
+
+Roadmap: [BEMS EMS Roadmap](https://claude.ai/artifact/FRC28u4X6SZrSigUMyNnSL).
+- **Phase 2 goal:** each course gets a **classroom** (a stream of tutor announcements, materials, live classes, people), and **live classes create their own Google Meet** (owner's choice, 2026-12-04).
+- **Attendance:** after class, the site pulls back who attended, as **suggestions the tutor confirms**.
+- **Builds on what exists:** live sessions already have scheduling, reminders, cancellation, recordings and attendance marking (`routes/attendance.ts`, `lib/live-sessions.ts`). The community chat stays as it is.
+
+**How Meet works here:**
+- **No Google credentials set** (as in CI and local development): everything works with manual links, exactly as today.
+- **Organizer account:** one BEMS Workspace account (env `GOOGLE_MEET_ORGANIZER`, e.g. `classes@…`) owns the meetings. The server acts for it through a Google service account with domain-wide delegation (env `GOOGLE_SERVICE_ACCOUNT_JSON`, a secret set only in Render).
+- **Creating a room:** the server makes a fresh Meet room per class with the Meet API `spaces.create`, with access **open to anyone with the link**. The link is shown only to the course's confirmed students and tutors, from 15 minutes before the class until it ends. Tutors can switch a class to **"ask to join"** (then the tutor admits people).
+- **Joining:** students join through **Join class** on the site. It records that they joined (time) and then opens Meet in the browser, so no app is needed.
+- **After the class:** a job (every 15 minutes, plus a tutor **Sync now** button) reads the Meet attendance list (`conferenceRecords.participants`) and any recording (`conferenceRecords.recordings`). It suggests **present** for students who joined through the site and were in the meeting for at least half the class. Matching is by the Google account's display name against the student's name, so it is a suggestion only. The tutor accepts all suggestions or changes any of them. Accepted marks go through the existing attendance rules (no-show messages, "missed 2 in a row").
+- **Recordings:** Meet saves recordings in the organizer's Drive. Sync finds the link, and the tutor checks sharing in Drive and **publishes** it to the class. The site never changes Drive sharing itself.
+- **Google permissions requested:** `meetings.space.created` (create rooms, and read their attendance lists and recordings). No Calendar or Drive permission. Students still get the existing "Add to calendar" file.
+
+**Data:**
+- **New tables:**
+  - `ClassPost` (course, author, text, optional link, pinned, edited, deleted).
+  - `ClassComment` (post, author, text, deleted).
+  - `ClassMaterial` (course, title, description, https link, order).
+  - `ClassJoin` (session, user, joined time).
+  - `MeetParticipant` (session, display name, Google user id if any, first join, last leave, total minutes, matched student).
+- **`LiveSession` gains:** `meetProvider` (`GOOGLE_MEET` | `MANUAL`), `meetSpace`, `meetingCode`, `meetAccess` (`OPEN` | `ASK`), `meetError`, `attendanceSyncedAt`, `recordingFoundUrl`.
+- **`AttendanceRecord` gains:** `source` (`MANUAL` | `MEET_SUGGESTION`) and `minutes`.
+
+#### Classroom API (base `/api/classroom`; members only: the course's confirmed students, its tutors, admins)
+
+**Classes:**
+- `GET /` → my classes: `[{ course: { id, slug, title }, tutors, nextSession, newPosts, attendanceRate }]`.
+- `GET /:slug` → `{ course, tutors: [{ id, name, photoUrl }], role: "student" | "tutor" | "admin", pinned: Post[], nextSession, counts: { posts, materials, students } }`.
+
+**Stream:**
+- `GET /:slug/posts?before=<iso>` → `{ posts: [{ id, author: { id, name, role }, body, linkUrl, pinned, createdAt, editedAt, commentCount, latestComments }], nextBefore }`. Each page has 20 posts, and `latestComments` holds the newest 2.
+- Tutors and admins post with `POST /:slug/posts` and `{ body, linkUrl?, pinned?, notify? }`.
+  - `notify` defaults to true: students get an in-app notice, email and push.
+  - Edit or delete with `PATCH` and `DELETE` on `/posts/:id` (the author, other tutors of the course, or admins).
+- Comments:
+  - `GET /posts/:id/comments`.
+  - `POST /posts/:id/comments` with `{ body }`, open to any member. Text is at most 1000 characters, with at most 10 comments a minute.
+  - `DELETE /comments/:id`, for your own comment, or any comment for tutors.
+
+**Materials:**
+- `GET /:slug/materials`.
+- Tutors add with `POST` (`{ title, description?, url }`, https links only), change with `PATCH`/`DELETE /materials/:id`, and reorder with `PUT /:slug/materials/order`.
+
+**People:** `GET /:slug/people` → tutors (name, photo), then classmates as short names ("Ada O.") with avatars, and a count. No emails or phone numbers.
+
+**Live classes:**
+- `GET /:slug/sessions` → upcoming and past classes: `{ id, title, scheduledAt, durationMinutes, location, meetProvider, canJoin, joinOpensAt, recordingUrl, cancelled, myAttendance }`.
+- `POST /sessions/:id/join` → `{ url }`, and records the join. It works from 15 minutes before the class until it ends, with 409 outside that window and 403 for non-members.
+- `GET /:slug/attendance/mine` → `{ sessions: [{ id, title, scheduledAt, present }], rate }`.
+
+**Tutors** (existing endpoints gain Meet):
+- `POST /api/attendance/sessions` accepts `createMeet: true` (the default when Google is set up) and `meetAccess`. The reply includes `meetingUrl`, or `meetError` if Google refused; the session is still saved and can be retried.
+- Moving a class keeps its room. Cancelling a class ends its room.
+- `POST /api/classroom/sessions/:id/meet` creates or retries the room.
+- `POST /sessions/:id/sync` pulls the attendance list and recording now.
+- `GET /sessions/:id/attendance-suggestions` → `{ syncedAt, rows: [{ student: { id, name }, joinedViaSite, meetMinutes, matchedName, suggestion: "present" | "absent" | "unknown", current }] }`.
+- `POST /sessions/:id/attendance/accept` with `{ marks?: { [userId]: boolean } }` (default: accept every suggestion) writes attendance through the existing mark logic.
+- `POST /sessions/:id/recording` with `{ url? }` publishes the found or given recording link to the class.
+
+**Admin** (`settings.manage`):
+- `GET /api/admin/integrations/google` → `{ configured, organizer, lastSyncAt, lastError }`.
+- `POST /api/admin/integrations/google/test` creates a test room and reports success. It never shows keys.
+
+#### Owner to-dos for Google Meet (before turning it on)
+
+1. **Workspace:** BEMS needs Google Workspace on **Business Standard or higher** (recordings and attendance need it). Create the organizer account (e.g. `classes@` on the BEMS domain).
+2. **Google Cloud:** in Google Cloud, create a project, enable the **Google Meet REST API**, and create a **service account** with a JSON key.
+3. **Delegation:** in the Workspace Admin console, open Security → API controls → Domain-wide delegation. Give the service account's client ID the scope `https://www.googleapis.com/auth/meetings.space.created`.
+4. **External guests:** in the Admin console Meet settings, allow people outside the organisation to join meetings (students use their own Gmail).
+5. **Render:** set `GOOGLE_SERVICE_ACCOUNT_JSON` (the key file contents) and `GOOGLE_MEET_ORGANIZER` in Render's environment yourself, or ask Claude to do it. **Never paste the key in chat.**
+6. **Privacy text (management approval):** "Live classes run on Google Meet and may be recorded; BEMS records when you join through the site and uses Meet's attendance list to mark attendance." Use it in the Privacy Policy and on the class page.
+
+### EMS Phase 2 classroom screens brief (Antigravity)
+
+Branch **`antigravity/ems-classroom`** off **`claude/ems-classroom`**. Build against the API above. You can start now, and Claude will say when the API is pushed. **Every `apiFetch` call with a body must send `headers: { "Content-Type": "application/json" }`**: `apiFetch` adds none (the Phase 1 screens missed this). Don't change the backend. Use our palette and fonts and Lagos times. Check 375 px and 1366 px.
+
+1. **`/classroom`** lists my classes as cards: course cover, tutor, next live class with a countdown, a "N new posts" badge, and attendance %. Add a **My classes** card on the dashboard and a **Classroom** link for enrolled students on their course page.
+2. **`/classroom/[slug]`:** a header band (course, tutors with photos, next live class with **Join class** when `canJoin`). Then tabs:
+   - **Stream:** pinned posts first. Tutors get a composer (text, optional link, Pin, "Notify students" on by default). Show posts with author, time and link preview text, and comments (the newest 2, then "View all"), with a comment box. Tutors can edit, delete and pin.
+   - **Live classes:** upcoming and past. Upcoming classes show **Join class**, which calls `POST /sessions/:id/join` then opens the returned `url` in a new tab. It is disabled with "Opens 15 min before" until `canJoin`. Past classes show the recording when published, and "Present"/"Absent" for students.
+   - **Materials:** an ordered list of links with titles and descriptions. Tutors can add, edit, delete and reorder.
+   - **People:** tutors first, then classmates by short name and avatar, with a count.
+   - **My attendance** (students) shows the rate and a list.
+   - Show the privacy line under Live classes once management approves it; until then, use "Live classes run on Google Meet."
+3. **Tutor scheduling** (`src/app/instructor/attendance/page.tsx`): add a **"Create a Google Meet automatically"** toggle (on when Google is set up; hidden otherwise, which you can tell from the session reply or a `meetAvailable` flag Claude will add) and an access choice (Open to students with the link / Ask to join). Show `meetError` with **Retry**.
+   - After a class: **Sync now**, then an **attendance suggestions** table (student, joined via site, minutes in Meet, matched name, suggestion, current mark) with **Accept all** and per-row toggles.
+   - Show **Publish recording** when one was found.
+4. **Admin → Integrations:** a Google Meet card showing configured or not, the organizer, the last sync and the last error, with a **Test connection** button and the owner setup steps as help text.
+
+Make sure `npm run build` and lint pass, then commit and push.
+
+### EMS Phase 2 classroom tests brief (Copilot)
+
+Branch **`copilot/ems-classroom-tests`** off `claude/ems-classroom`. Start after Claude says the API and screens are merged. CI has no Google: test with manual links, and seed `MeetParticipant` rows to test suggestions.
+
+- **Browser tests (`e2e/classroom.spec.ts`):**
+  - A tutor posts an announcement and a student sees it with a notification.
+  - A student comments; a tutor deletes a comment.
+  - Materials can be added and reordered.
+  - Join class is disabled before the window and opens the link inside it (seed a class starting in 10 minutes).
+  - A past class shows the recording and attendance.
+  - The tutor accepts attendance suggestions.
+  - Non-members get no classroom.
+  - All classroom pages at 375 px have no sideways scroll.
+- **Backend review tests (`backend/src/__tests__/classroom-review.test.ts`):**
+  - Only members read a classroom (unpaid and pending registrations don't).
+  - The join link never appears outside the join window or to non-members.
+  - The People list has no emails or phones.
+  - Comment rate limits work.
+  - Suggestion rules: joined through the site and at least half the class gives present; unmatched gives unknown.
+  - Accepting suggestions uses the existing no-show rules.
+  - Google calls are mocked: a refusal saves the class with `meetError`, and no key appears in any response or log.
+
+Note anything that should change for Claude here rather than editing backend code.
 
 ### EMS Phase 1: online exams + anti-cheating (plan and API, Claude Code)
 
