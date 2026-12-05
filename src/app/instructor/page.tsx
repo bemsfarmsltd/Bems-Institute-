@@ -105,6 +105,12 @@ function InstructorDashboardContent() {
                 </Button>
               </Link>
 
+              <Link href="/instructor/report-cards">
+                <Button variant="outline" className="bg-white text-[#303654] hover:text-[#AE54C6] hover:bg-[#FAF8FF] hover:border-[#AE54C6] font-bold text-xs shadow-xs">
+                  <FileCheck className="w-4 h-4 mr-1.5 text-[#AE54C6]" /> Report cards
+                </Button>
+              </Link>
+
               {user?.role === "ADMIN" && (
                 <Link href="/admin">
                   <Button

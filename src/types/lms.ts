@@ -1306,4 +1306,166 @@ export interface GoogleMeetIntegrationStatus {
   lastError: string | null;
 }
 
+// ---- EMS Phase 3: Report Cards -------------------------------------------------
+
+export type ReportComponentKey = "exams" | "attendance" | "projects" | "quizzes";
+
+export interface ReportComponentItem {
+  label: string;
+  score: number | null;
+  status:
+    | "scored"
+    | "missed"
+    | "voided"
+    | "not_submitted"
+    | "not_graded"
+    | "present"
+    | "absent";
+}
+
+export interface ReportComponent {
+  key: ReportComponentKey;
+  label: string;
+  weight: number;
+  auto: number | null;
+  score: number | null;
+  overridden: boolean;
+  note: string | null;
+  detail: string;
+  items: ReportComponentItem[];
+}
+
+export interface GradeBand {
+  grade: string;
+  min: number;
+  remark: string;
+}
+
+export interface ReportCardFull {
+  id: string;
+  number: string | null;
+  status: "DRAFT" | "RELEASED" | "REVOKED";
+  student: { id: string; name: string };
+  course: { id: string; title: string; slug: string };
+  round: { id: string; title: string; kind: "MID" | "FINAL"; asOf: string };
+  components: ReportComponent[];
+  total: number | null;
+  grade: string | null;
+  remark: string | null;
+  position: number | null;
+  classSize: number | null;
+  scale: GradeBand[];
+  comment: string | null;
+  releasedAt: string | null;
+  releasedByName: string | null;
+  revokedAt: string | null;
+  revokeReason: string | null;
+  verifyUrl: string | null;
+  computedAt: string;
+}
+
+export interface StudentReportCardSummary {
+  id: string;
+  number: string | null;
+  status: "RELEASED" | "REVOKED";
+  course: { id: string; title: string; slug: string };
+  title: string;
+  kind: "MID" | "FINAL";
+  total: number | null;
+  grade: string | null;
+  remark: string | null;
+  releasedAt: string | null;
+}
+
+export interface PublicReportCardVerify {
+  valid: boolean;
+  number?: string;
+  status?: "RELEASED" | "REVOKED";
+  studentName?: string;
+  course?: { id: string; title: string; slug: string };
+  title?: string;
+  total?: number | null;
+  grade?: string | null;
+  remark?: string | null;
+  releasedAt?: string | null;
+  revokedAt?: string | null;
+  error?: string;
+}
+
+export interface ReportWeights {
+  exams: number;
+  attendance: number;
+  projects: number;
+  quizzes: number;
+}
+
+export interface ReportCardSettings {
+  scale: GradeBand[];
+  showPosition: boolean;
+  defaults: {
+    scale: GradeBand[];
+    weights: ReportWeights;
+  };
+  canEdit: boolean;
+}
+
+export interface ManageReportCourse {
+  id: string;
+  title: string;
+  slug: string;
+  access: "manage" | "view";
+  weights: ReportWeights;
+  weightsAreDefault: boolean;
+  roundCount: number;
+  latestRound: {
+    id: string;
+    title: string;
+    status: "DRAFT" | "RELEASED";
+    releasedAt: string | null;
+    createdAt: string;
+  } | null;
+}
+
+export interface RoundSummary {
+  id: string;
+  courseId: string;
+  title: string;
+  kind: "MID" | "FINAL";
+  asOf: string;
+  status: "DRAFT" | "RELEASED";
+  weights: ReportWeights;
+  showPosition: boolean;
+  cardCount: number;
+  releasedAt: string | null;
+  releasedByName: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface RoundCardRow {
+  id: string;
+  number: string | null;
+  student: { id: string; name: string; email?: string };
+  components: ReportComponent[];
+  total: number | null;
+  grade: string | null;
+  remark: string | null;
+  position: number | null;
+  classSize: number | null;
+  comment: string | null;
+  revokedAt: string | null;
+  revokeReason: string | null;
+  computedAt: string;
+}
+
+export interface RoundDetail {
+  round: RoundSummary & {
+    scale: GradeBand[];
+    course: { id: string; title: string; slug: string };
+  };
+  access: "manage" | "view";
+  warnings: string[] | null;
+  cards: RoundCardRow[];
+}
+
 

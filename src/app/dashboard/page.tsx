@@ -28,6 +28,7 @@ import { StudentMyPaymentsCard } from "@/components/StudentMyPaymentsCard";
 import { StudentProgressCard } from "@/components/StudentProgressCard";
 import { DashboardExamsCard } from "@/components/exam/DashboardExamsCard";
 import { DashboardClassesCard } from "@/components/classroom/DashboardClassesCard";
+import { DashboardReportCardsCard } from "@/components/report-cards/DashboardReportCardsCard";
 import {
   MY_SPACE_ACCENTS,
   MY_SPACE_BANNERS,
@@ -840,6 +841,12 @@ function StudentDashboardContent() {
             <GraduationCap className="w-3.5 h-3.5 text-[#AE54C6]" /> Classes
           </Link>
           <Link
+            href="/report-cards"
+            className="m-press inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-[#F1E2F5] text-[#303654] text-xs font-semibold whitespace-nowrap shrink-0"
+          >
+            <FileText className="w-3.5 h-3.5 text-[#AE54C6]" /> Report cards
+          </Link>
+          <Link
             href="/courses"
             className="m-press inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-[#F1E2F5] text-[#303654] text-xs font-semibold whitespace-nowrap shrink-0"
           >
@@ -870,6 +877,7 @@ function StudentDashboardContent() {
             />
             <SidebarLink href="/exams" icon={<Award className="w-4 h-4" />} label="Exams" />
             <SidebarLink href="/classroom" icon={<GraduationCap className="w-4 h-4" />} label="My Classes" />
+            <SidebarLink href="/report-cards" icon={<FileText className="w-4 h-4" />} label="Report cards" />
             <SidebarLink href="/courses" icon={<Compass className="w-4 h-4" />} label="Explore Courses" />
 
             <div className="my-2 border-t border-white/10" />
@@ -1255,6 +1263,9 @@ function StudentDashboardContent() {
 
             {/* My classes (hidden when none) */}
             <DashboardClassesCard />
+
+            {/* Report cards (hidden when none) */}
+            <DashboardReportCardsCard />
 
             {/* Student My Payments (instalment schedule & receipts) */}
             <StudentMyPaymentsCard accentHex={activeAccentHex} />

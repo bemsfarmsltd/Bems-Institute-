@@ -415,6 +415,14 @@ export function Navbar() {
                 >
                   <Trophy className="w-3.5 h-3.5 text-[#AE54C6]" /> Leaderboard
                 </Link>
+                {user?.role === "STUDENT" && (
+                  <Link
+                    href="/report-cards"
+                    className="flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-medium text-[#747579] hover:bg-[#F7EDF9]/50 hover:text-[#AE54C6]"
+                  >
+                    <FileText className="w-3.5 h-3.5 text-[#AE54C6]" /> Report cards
+                  </Link>
+                )}
               </div>
             </div>
 
@@ -746,6 +754,20 @@ export function Navbar() {
                     Cart{cartCount > 0 ? ` (${cartCount})` : ""}
                   </span>
                 </Link>
+                {user?.role === "STUDENT" && (
+                  <Link
+                    href="/report-cards"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={`m-press px-3 py-2.5 rounded-xl border flex items-center gap-2 transition-colors ${
+                      isActive("/report-cards")
+                        ? "bg-[#F7EDF9] border-[#AE54C6]/40 text-[#AE54C6]"
+                        : "bg-[#F5F7F9] border-transparent text-[#24292D] hover:text-[#AE54C6]"
+                    }`}
+                  >
+                    <FileText className="w-4 h-4 text-[#AE54C6] shrink-0" />
+                    <span className="truncate">Report cards</span>
+                  </Link>
+                )}
                 {user?.role === "ADMIN" && (
                 <Link
                   href="/qr-studio"
