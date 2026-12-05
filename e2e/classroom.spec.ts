@@ -281,6 +281,10 @@ test("join stays disabled before the join window and opens the meeting link with
     .filter({ hasText: "E2E Classroom Starting Soon" })
     .getByRole("button", { name: "Join class", exact: true })
     .first();
+  // The test meeting address doesn't exist: serve a placeholder so the new tab keeps its URL.
+  await page.context().route("https://meet.example.test/**", (route) =>
+    route.fulfill({ status: 200, contentType: "text/html", body: "<p>Meeting</p>" })
+  );
   const popupPromise = page.waitForEvent("popup");
   await joinNow.click();
   const popup = await popupPromise;
@@ -317,7 +321,9 @@ test("tutor accepts Meet attendance suggestions", async ({ page }) => {
     .first()
     .click();
   await expect(page.getByRole("heading", { name: "Google Meet Sync & Suggestions" })).toBeVisible();
-  await expect(page.getByText(E2E_POINTS_STUDENTS.desktop.name, { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("cell", { name: E2E_POINTS_STUDENTS.desktop.name, exact: true }).first()
+  ).toBeVisible();
   await page.getByRole("button", { name: "Accept all", exact: true }).click();
   await expect(
     page.getByText("Attendance suggestions accepted and saved.", { exact: true })
