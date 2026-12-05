@@ -516,9 +516,15 @@ export default function CourseDetailPage({ params }: { params: Promise<{ slug: s
                     </div>
                     <Link
                       href={`/learn/${course.slug}/${firstLessonId}`}
-                      className="flex items-center justify-center gap-2 w-full py-3 rounded-lg bg-[#303654] hover:bg-[#24292D] text-white text-sm font-bold mb-3"
+                      className="flex items-center justify-center gap-2 w-full py-3 rounded-lg bg-[#303654] hover:bg-[#24292D] text-white text-sm font-bold mb-2.5"
                     >
                       <PlayCircle aria-hidden="true" className="w-4 h-4" /> Continue learning
+                    </Link>
+                    <Link
+                      href={`/classroom/${course.slug}`}
+                      className="flex items-center justify-center gap-2 w-full py-2.5 rounded-lg border border-[#AE54C6] text-[#AE54C6] hover:bg-[#FAF8FF] text-xs font-bold mb-3"
+                    >
+                      <GraduationCap aria-hidden="true" className="w-4 h-4" /> Classroom
                     </Link>
                     <div className="grid grid-cols-2 gap-2 mb-3">
                       {courseQuiz ? (
