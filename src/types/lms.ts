@@ -1199,4 +1199,108 @@ export interface ManageExamSessionDetail {
   }[];
 }
 
+// ---- EMS Phase 2: Online Classroom + Google Meet -------------------------------
+
+export interface ClassroomTutor {
+  id: string;
+  name: string;
+  photoUrl?: string | null;
+}
+
+export interface ClassroomSessionItem {
+  id: string;
+  title: string;
+  scheduledAt: string;
+  durationMinutes: number;
+  location: LiveSessionLocation;
+  meetProvider?: "GOOGLE_MEET" | "MANUAL";
+  meetAccess?: "OPEN" | "ASK";
+  canJoin: boolean;
+  joinOpensAt: string;
+  recordingUrl: string | null;
+  cancelled: boolean;
+  myAttendance: boolean | null;
+}
+
+export interface ClassroomListItem {
+  course: { id: string; slug: string; title: string };
+  tutors: ClassroomTutor[];
+  nextSession: ClassroomSessionItem | null;
+  newPosts: number;
+  attendanceRate: number | null;
+}
+
+export interface ClassroomComment {
+  id: string;
+  author: { id: string; name: string; role: string };
+  body: string;
+  createdAt: string;
+}
+
+export interface ClassroomPost {
+  id: string;
+  author: { id: string; name: string; role: string };
+  body: string;
+  linkUrl: string | null;
+  pinned: boolean;
+  createdAt: string;
+  editedAt: string | null;
+  commentCount: number;
+  latestComments: ClassroomComment[];
+}
+
+export interface ClassroomDetail {
+  course: { id: string; slug: string; title: string };
+  tutors: ClassroomTutor[];
+  role: "student" | "tutor" | "admin";
+  pinned: ClassroomPost[];
+  nextSession: ClassroomSessionItem | null;
+  counts: { posts: number; materials: number; students: number };
+}
+
+export interface ClassroomMaterial {
+  id: string;
+  title: string;
+  description: string | null;
+  url: string;
+  order: number;
+}
+
+export interface ClassroomPeopleResponse {
+  tutors: ClassroomTutor[];
+  students: { id: string; name: string; avatarUrl?: string | null }[];
+  count: number;
+}
+
+export interface ClassroomMyAttendanceResponse {
+  sessions: {
+    id: string;
+    title: string;
+    scheduledAt: string;
+    present: boolean | null;
+  }[];
+  rate: number | null;
+}
+
+export interface AttendanceSuggestionRow {
+  student: { id: string; name: string };
+  joinedViaSite: boolean;
+  meetMinutes: number | null;
+  matchedName: string | null;
+  suggestion: "present" | "absent" | "unknown";
+  current: boolean | null;
+}
+
+export interface AttendanceSuggestionsResponse {
+  syncedAt: string | null;
+  rows: AttendanceSuggestionRow[];
+}
+
+export interface GoogleMeetIntegrationStatus {
+  configured: boolean;
+  organizer: string | null;
+  lastSyncAt: string | null;
+  lastError: string | null;
+}
+
 

@@ -27,6 +27,7 @@ import {
 import { StudentMyPaymentsCard } from "@/components/StudentMyPaymentsCard";
 import { StudentProgressCard } from "@/components/StudentProgressCard";
 import { DashboardExamsCard } from "@/components/exam/DashboardExamsCard";
+import { DashboardClassesCard } from "@/components/classroom/DashboardClassesCard";
 import {
   MY_SPACE_ACCENTS,
   MY_SPACE_BANNERS,
@@ -833,6 +834,12 @@ function StudentDashboardContent() {
             <Award className="w-3.5 h-3.5 text-[#AE54C6]" /> Exams
           </Link>
           <Link
+            href="/classroom"
+            className="m-press inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-[#F1E2F5] text-[#303654] text-xs font-semibold whitespace-nowrap shrink-0"
+          >
+            <GraduationCap className="w-3.5 h-3.5 text-[#AE54C6]" /> Classes
+          </Link>
+          <Link
             href="/courses"
             className="m-press inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-[#F1E2F5] text-[#303654] text-xs font-semibold whitespace-nowrap shrink-0"
           >
@@ -862,6 +869,7 @@ function StudentDashboardContent() {
               label="Quiz"
             />
             <SidebarLink href="/exams" icon={<Award className="w-4 h-4" />} label="Exams" />
+            <SidebarLink href="/classroom" icon={<GraduationCap className="w-4 h-4" />} label="My Classes" />
             <SidebarLink href="/courses" icon={<Compass className="w-4 h-4" />} label="Explore Courses" />
 
             <div className="my-2 border-t border-white/10" />
@@ -1249,6 +1257,9 @@ function StudentDashboardContent() {
 
             {/* Exams (next 3, hidden when none) */}
             <DashboardExamsCard />
+
+            {/* My classes (hidden when none) */}
+            <DashboardClassesCard />
 
             {/* Student My Payments (instalment schedule & receipts) */}
             <StudentMyPaymentsCard accentHex={activeAccentHex} />
