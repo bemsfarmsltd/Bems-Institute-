@@ -50,7 +50,8 @@ async function resetClassroomFixtures() {
     await prisma.liveSession.update({
       where: { id: SOON_SESSION_ID },
       data: {
-        scheduledAt: new Date(Date.now() + 10 * 60_000),
+        // Outside the 15-minute join window; the join test moves it inside.
+        scheduledAt: new Date(Date.now() + 30 * 60_000),
         durationMinutes: 60,
         cancelledAt: null
       }
@@ -307,6 +308,7 @@ test("tutor accepts Meet attendance suggestions", async ({ page }) => {
   test.skip(test.info().project.name !== "desktop-chromium");
   await signInTutor(page);
   await page.goto("/instructor/attendance");
+  await page.getByLabel("Course", { exact: true }).selectOption({ label: COURSE_TITLE });
   await expect(
     page.getByText("E2E Classroom Attendance Suggestions", { exact: true })
   ).toBeVisible();

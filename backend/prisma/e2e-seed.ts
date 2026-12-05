@@ -401,7 +401,7 @@ async function main() {
       {
         id: "e2e-classroom-soon",
         title: "E2E Classroom Starting Soon",
-        scheduledAt: new Date(Date.now() + 10 * 60 * 1000),
+        scheduledAt: new Date(Date.now() + 30 * 60 * 1000),
         durationMinutes: 60,
         meetingUrl: "https://meet.example.test/e2e-classroom-soon",
         recordingUrl: null,
