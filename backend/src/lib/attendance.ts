@@ -7,6 +7,49 @@ import { sendWhatsAppMessage } from "@/lib/twilio";
 // sandbox can only reach numbers that opted in) and always creates the
 // in-app notification regardless, which is unconditionally delivered.
 
+export interface AttendanceMark {
+  userId: string;
+  present: boolean;
+  source?: "MANUAL" | "MEET_SUGGESTION";
+  minutes?: number | null;
+}
+
+/**
+ * Saves attendance for one session (only students enrolled in its course),
+ * then runs the no-show rules for each absence in the background: a
+ * welcome session messages on the first miss, a class after 2 in a row.
+ * Used by manual marking and by accepted Meet suggestions.
+ */
+export async function writeAttendance(
+  liveSession: { id: string; courseId: string; type: string; title: string },
+  marks: AttendanceMark[]
+): Promise<{ marked: number; skippedNotEnrolled: number }> {
+  // Without this, any valid user id could get a record for a course they
+  // never enrolled in.
+  const enrolledIds = new Set(
+    (await prisma.enrollment.findMany({ where: { courseId: liveSession.courseId }, select: { userId: true } })).map((e) => e.userId)
+  );
+  const valid = marks.filter((m) => enrolledIds.has(m.userId));
+  for (const m of valid) {
+    const extra = { source: m.source ?? "MANUAL", minutes: m.minutes ?? null };
+    await prisma.attendanceRecord.upsert({
+      where: { sessionId_userId: { sessionId: liveSession.id, userId: m.userId } },
+      update: { present: m.present, markedAt: new Date(), ...extra },
+      create: { sessionId: liveSession.id, userId: m.userId, present: m.present, ...extra }
+    });
+  }
+  // Not awaited: each check waits ~2s per student to confirm WhatsApp
+  // delivery. Errors are swallowed; it finishes after the response is sent.
+  for (const m of valid.filter((v) => !v.present)) {
+    if (liveSession.type === "WELCOME") {
+      notifyWelcomeSessionNoShow(m.userId, liveSession.title).catch(() => null);
+    } else {
+      checkAndNotifyMissedClasses(m.userId, liveSession.courseId).catch(() => null);
+    }
+  }
+  return { marked: valid.length, skippedNotEnrolled: marks.length - valid.length };
+}
+
 const DEDUPE_WINDOW_MS = 24 * 60 * 60 * 1000; // don't re-notify more than once/day per student+course
 
 export async function checkAndNotifyMissedClasses(userId: string, courseId: string): Promise<void> {

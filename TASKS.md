@@ -8,7 +8,7 @@ section.
 
 | Task | Agent | Branch | Files / areas | Started |
 |---|---|---|---|---|
-| **EMS Phase 2: classroom + Google Meet API** (planned; plan and API below): classroom per course (stream, comments, materials, people, my attendance), Meet rooms created per class via the Meet API (manual links when Google isn't set up), join through the site, attendance suggestions from Meet's list that tutors confirm, recordings found for tutors to publish, admin integration status. | Claude Code | `claude/ems-classroom` | `backend/` (schema + migration, new `lib/google-meet.ts`, new `lib/classroom.ts`, new `routes/classroom.ts`, `routes/attendance.ts`, `lib/live-sessions.ts`, `routes/admin.ts`, `routes/jobs.ts`, tests) | 2026-12-04 |
+| **EMS Phase 2: classroom + Google Meet API** (built and pushed 2026-12-05; see "Classroom API as built" below): classroom per course (stream, comments, materials, people, my attendance), Meet rooms created per class via the Meet API (manual links when Google isn't set up), join through the site, attendance suggestions from Meet's list that tutors confirm, recordings found for tutors to publish, admin integration status. | Claude Code | `claude/ems-classroom` | `backend/` (schema + migration, new `lib/google-meet.ts`, new `lib/classroom.ts`, new `routes/classroom.ts`, `routes/attendance.ts`, `lib/live-sessions.ts`, `routes/admin.ts`, `routes/jobs.ts`, tests) | 2026-12-04 |
 | **EMS Phase 2: classroom screens** (briefed below): `/classroom`, `/classroom/[slug]` (stream, live classes with Join, materials, people, my attendance), tutor Meet toggle + attendance suggestions + publish recording, admin Integrations card, dashboard card. | Antigravity | `antigravity/ems-classroom` (off `claude/ems-classroom`) | new `src/app/classroom/**`, new `src/components/classroom/**`, `src/app/instructor/attendance/page.tsx`, `src/app/admin/page.tsx` (Integrations card), dashboard card, course page link, `src/types/lms.ts` | 2026-12-04 |
 | **EMS Phase 2: classroom tests** (briefed below; starts after API + screens merge): classroom browser tests and backend review tests with Google mocked. | Copilot | `copilot/ems-classroom-tests` (off `claude/ems-classroom`) | `e2e/classroom.spec.ts` (new), `backend/src/__tests__/classroom-review.test.ts` (new), `backend/prisma/e2e-seed.ts` | 2026-12-04 |
 | **EMS Phase 1: exam API** (merged in PR #28, live 2026-12-04): formal exams beside quizzes; server-kept timer and window, saved answers, auto-submit, one device at a time, integrity events and warnings, tutor live monitor, results, review (clear/flag/void), release. No webcam until management approves consent. | Claude Code | `claude/ems-exams` | `backend/` (schema + migration `20261206090000_exams`, new `lib/exams.ts`, new `routes/exams.ts`, `app.ts` mount, `__tests__/exams.test.ts`, `__tests__/helpers.ts` (extra headers)) | 2026-12-03 |
@@ -127,6 +127,45 @@ Roadmap: [BEMS EMS Roadmap](https://claude.ai/artifact/FRC28u4X6SZrSigUMyNnSL).
 **Admin** (`settings.manage`):
 - `GET /api/admin/integrations/google` → `{ configured, organizer, lastSyncAt, lastError }`.
 - `POST /api/admin/integrations/google/test` creates a test room and reports success. It never shows keys.
+
+#### Classroom API as built (2026-12-05): what the screens should use
+
+Where this differs from the plan above, this wins. All errors are `{ error }`.
+- **Shapes:**
+  - `GET /api/classroom` → `{ classes: [{ course: { id, slug, title, color, badge }, role, tutors: [{ id, name, photoUrl }], nextSession, newPosts, attendanceRate }], meetAvailable }`.
+    - `attendanceRate` is a 0–100 number for students, or null.
+    - `newPosts` counts posts by others since the stream was last opened.
+  - `GET /api/classroom/:slug` → `{ course: { id, slug, title, tagline, color, badge }, tutors, role, pinned: Post[], nextSession, counts: { posts, materials, students }, meetAvailable }`.
+  - **Pinned posts appear only in `pinned`**: `GET /:slug/posts` returns unpinned posts (`{ posts, nextBefore }`). Opening its first page clears "new posts".
+  - **Post:** `{ id, author: { id, name, role, avatarUrl }, body, linkUrl, pinned, createdAt, editedAt, commentCount, latestComments: Comment[], canEdit }`.
+  - **Comment:** `{ id, author, body, createdAt, canDelete }`. Students see classmates as "Ada O."; tutors see full names.
+  - `GET /:slug/materials` → `{ materials: [{ id, title, description, url, position }], canEdit }`. `PUT /:slug/materials/order` takes `{ ids }` listing every material once.
+  - `GET /:slug/people` → `{ tutors, classmates: [{ id, name, avatarUrl, isYou }], count }`.
+  - `GET /:slug/sessions` → `{ upcoming: Session[], past: Session[] }`. Upcoming runs oldest first; past newest first (last 50).
+- **Session:** `{ id, title, description, type, scheduledAt, endsAt, durationMinutes, location, meetProvider, canJoin, joinOpensAt, hasLink, recordingUrl, cancelled, cancelReason }`.
+  - Students also get `myAttendance` (true, false or null).
+  - Tutors and admins also get `meetingUrl`, `meetAccess`, `meetError`, `attendanceSyncedAt` and `recordingFoundUrl`.
+  - Students never get the link in a list. **Join class** must call `POST /sessions/:id/join` → `{ url }`.
+- **Join** answers 409 with a message when it's too early (plus `joinOpensAt`), ended, cancelled, or has no link yet. Tutors can join any time before the end.
+- **Live-class actions:**
+  - `POST /sessions/:id/meet` with `{ meetAccess? }` → `{ session }`, or 502 with `{ session, error }` if Google refused. Without Google set up: 409.
+  - `POST /sessions/:id/sync` → `{ syncedAt, participants, recordingFoundUrl }`. Classes without a Meet room: 409. Google refusal: 502.
+  - `GET /sessions/:id/attendance-suggestions` → `{ syncedAt, meetProvider, rows }`.
+  - `POST /sessions/:id/attendance/accept` → `{ marked, leftUnmarked }`. "unknown" rows are skipped unless given in `marks`.
+  - `POST /sessions/:id/recording` → `{ session }`, and tells students the first time.
+- **Suggestion rules:**
+  - **present:** joined through the site and in Meet for at least half the class.
+  - **unknown:** in Meet that long but not joined through the site, or joined through the site but not found on the Meet list. Everyone is also unknown before a sync, and in classes with a pasted link.
+  - **absent:** on the Meet list for less than half the class, or neither on the list nor joined through the site.
+- **Scheduling (`/api/attendance/sessions`):**
+  - `GET` now returns `meetAvailable`, and each session includes `meetProvider`, `meetAccess`, `meetError`, `attendanceSyncedAt` and `recordingFoundUrl`.
+  - `POST` takes `createMeet` (defaults to on when Google is set up and no link was pasted) and `meetAccess` (`OPEN` | `ASK`). It returns `{ session, meetAvailable }`.
+  - Pasting a link in `PATCH` makes the class MANUAL. Cancelling ends the Meet call.
+- **Sync job:** runs with the 15-minute reminders job, for Meet classes up to 36 hours after they end, at most hourly each. Syncing stops 6 hours after the end.
+- **Admin:**
+  - `GET /api/admin/integrations/google` → `{ configured, organizer, lastSyncAt, lastError }`.
+  - `POST /api/admin/integrations/google/test` → `{ ok: true, meetingUrl }`, or 502 with `{ ok: false, error }`.
+- **Not done:** the public `/live/:id` page still shows its own Join link, which doesn't record the join. Students should join from the classroom.
 
 #### Owner to-dos for Google Meet (before turning it on)
 
