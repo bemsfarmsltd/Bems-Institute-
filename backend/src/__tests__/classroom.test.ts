@@ -343,6 +343,11 @@ describe("Google Meet (mocked)", () => {
     });
   }
 
+  afterAll(async () => {
+    // The status row is shared: leave no test error or sync time behind.
+    await prisma.siteSettings.updateMany({ data: { googleLastError: null, googleLastSyncAt: null } });
+  });
+
   afterEach(() => {
     vi.restoreAllMocks();
     delete process.env.GOOGLE_SERVICE_ACCOUNT_JSON;

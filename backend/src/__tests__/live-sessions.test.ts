@@ -92,7 +92,8 @@ describe("the public schedule", () => {
 
     const student = await confirmed("live-student");
     const sRows = (await student.agent.get(`/api/live-sessions?courseId=${courseId}`)).body.sessions;
-    expect(sRows.find((s: { id: string }) => s.id === priv.id)).toMatchObject({ hasAccess: true, joinUrl: "https://meet.example.com/abc", recordingUrl: "https://rec.example.com/1" });
+    expect(sRows.find((s: { id: string }) => s.id === priv.id)).toMatchObject({ hasAccess: true, joinUrl: null, classroomUrl: `/classroom/${SLUG}`, recordingUrl: "https://rec.example.com/1" });
+    expect(JSON.stringify(sRows)).not.toContain("meet.example.com");
     expect(sRows.find((s: { id: string }) => s.id === cancelled.id).joinUrl).toBeNull();
 
     // Past sessions: recordings for students only.

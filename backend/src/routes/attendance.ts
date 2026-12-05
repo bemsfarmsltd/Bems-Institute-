@@ -183,7 +183,7 @@ router.get("/live", async (req, res) => {
       OR: [{ scheduledAt: { gte: windowStart }, cancelledAt: null }, { recordingUrl: { not: null } }],
       ...(courseIds ? { courseId: { in: courseIds } } : {})
     },
-    include: { course: { select: { title: true, tutor: true, tutorRole: true } } },
+    include: { course: { select: { title: true, slug: true, tutor: true, tutorRole: true } } },
     orderBy: { scheduledAt: "desc" }
   });
 
@@ -206,7 +206,9 @@ router.get("/live", async (req, res) => {
         instructorRole: s.course.tutorRole,
         title: s.title,
         scheduledAt: s.scheduledAt,
-        meetingUrl: s.meetingUrl,
+        // Students join from the classroom (which records the join).
+        meetingUrl: isStaff(session) ? s.meetingUrl : null,
+        classroomUrl: `/classroom/${s.course.slug}`,
         recordingUrl: s.recordingUrl,
         status
       };

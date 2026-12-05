@@ -102,7 +102,8 @@ describe("GET /api/lms/my-space", () => {
     let course = space.courses[0];
     expect(course.hasAccess).toBe(true);
     expect(course.nextLesson).toMatchObject({ id: "les-1", href: "/learn/web-dev/les-1" });
-    expect(course.nextLiveSession).toMatchObject({ meetingUrl: MEETING });
+    expect(course.nextLiveSession).toMatchObject({ id: live.id, classroomUrl: "/classroom/web-dev" });
+    expect(JSON.stringify(course)).not.toContain(MEETING);
     expect(space.week).toMatchObject({ lessonsCompleted: 0, minutesStudied: 0, goalMinutes: 120, percentOfGoal: 0 });
 
     expect((await agent.post("/api/lms/progress", { lessonId: "les-1" })).status).toBe(200);

@@ -766,7 +766,7 @@ function InstructorAttendanceContent() {
                         </thead>
                         <tbody className="divide-y divide-[#F7EDF9]">
                           {suggestions.rows.map((row) => {
-                            const val = suggestionMarks[row.student.id] ?? false;
+                            const val: boolean | undefined = suggestionMarks[row.student.id];
                             return (
                               <tr key={row.student.id}>
                                 <td className="px-3 py-2 font-bold text-[#303654]">
@@ -794,12 +794,14 @@ function InstructorAttendanceContent() {
                                       }))
                                     }
                                     className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer ${
-                                      val
-                                        ? "border-emerald-400 bg-emerald-50 text-emerald-700"
-                                        : "border-rose-300 bg-rose-50 text-rose-700"
+                                      val === undefined
+                                        ? "border-[#D9D3E6] bg-white text-[#645F80]"
+                                        : val
+                                          ? "border-emerald-400 bg-emerald-50 text-emerald-700"
+                                          : "border-rose-300 bg-rose-50 text-rose-700"
                                     }`}
                                   >
-                                    {val ? "Present" : "Absent"}
+                                    {val === undefined ? "Not set" : val ? "Present" : "Absent"}
                                   </button>
                                 </td>
                               </tr>

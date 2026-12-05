@@ -267,7 +267,9 @@ export interface LiveSessionItem {
   status: LiveSessionStatus;
   cancelReason: string | null;
   hasAccess: boolean;
+  /** Teaching staff only; students join from the classroom. */
   joinUrl: string | null;
+  classroomUrl?: string | null;
   recordingUrl: string | null;
   hasRecording: boolean;
 }
@@ -523,10 +525,11 @@ export interface MySpaceCourse {
     href: string;
   } | null;
   nextLiveSession: {
+    id: string;
     title: string;
     type: string;
     scheduledAt: string;
-    meetingUrl: string | null;
+    classroomUrl: string;
   } | null;
   latestFeedback: {
     assignmentTitle: string;
@@ -1202,7 +1205,7 @@ export interface ManageExamSessionDetail {
 // ---- EMS Phase 2: Online Classroom + Google Meet -------------------------------
 
 export interface ClassroomTutor {
-  id: string;
+  id: string | null;
   name: string;
   photoUrl?: string | null;
 }
@@ -1263,12 +1266,12 @@ export interface ClassroomMaterial {
   title: string;
   description: string | null;
   url: string;
-  order: number;
+  position: number;
 }
 
 export interface ClassroomPeopleResponse {
   tutors: ClassroomTutor[];
-  students: { id: string; name: string; avatarUrl?: string | null }[];
+  classmates: { id: string; name: string; avatarUrl?: string | null; isYou?: boolean }[];
   count: number;
 }
 

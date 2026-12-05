@@ -1118,17 +1118,12 @@ function StudentDashboardContent() {
                           </p>
                         )}
                       </div>
-                      {primarySpaceCourse.nextLiveSession?.meetingUrl && (
-                        <a
-                          href={primarySpaceCourse.nextLiveSession.meetingUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="self-start"
-                        >
+                      {primarySpaceCourse.nextLiveSession?.classroomUrl && (
+                        <Link href={primarySpaceCourse.nextLiveSession.classroomUrl} className="self-start">
                           <Button variant="purple" size="sm" className="gap-1.5">
-                            Join Live Class <ExternalLink className="w-3.5 h-3.5" />
+                            Go to class
                           </Button>
-                        </a>
+                        </Link>
                       )}
                     </div>
 

@@ -136,8 +136,8 @@ export default function CourseClassroomPage({
       void apiFetch(`/api/classroom/${encodeURIComponent(slug)}/sessions`)
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => {
-          if (d?.sessions) {
-            setSessions(d.sessions);
+          if (d && Array.isArray(d.upcoming) && Array.isArray(d.past)) {
+            setSessions([...d.upcoming, ...d.past]);
             setNowMs(Date.now());
           }
         });
@@ -345,9 +345,10 @@ export default function CourseClassroomPage({
     if (res.ok) await refreshMaterials();
   };
 
+  // Pinned posts come with the class (detail.pinned); the stream holds the rest.
   const sortedPosts = [
-    ...posts.filter((p) => p.pinned),
-    ...posts.filter((p) => !p.pinned)
+    ...(detail?.pinned ?? []),
+    ...posts.filter((p) => !p.pinned && !(detail?.pinned ?? []).some((q) => q.id === p.id))
   ];
 
   const upcomingSessions = sessions.filter(
@@ -1040,11 +1041,11 @@ export default function CourseClassroomPage({
                     <h2 className="font-display text-sm font-extrabold uppercase tracking-wider text-[#303654]">
                       Classmates ({people.count})
                     </h2>
-                    {people.students.length === 0 ? (
+                    {people.classmates.length === 0 ? (
                       <p className="text-xs text-[#645F80]">No other classmates yet.</p>
                     ) : (
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                        {people.students.map((st) => (
+                        {people.classmates.map((st) => (
                           <div key={st.id} className="flex items-center gap-2.5 p-2 rounded-xl bg-[#FAF8FF]">
                             {st.avatarUrl ? (
                               /* eslint-disable-next-line @next/next/no-img-element */

@@ -323,7 +323,7 @@ export async function getMySpace(user: { id: string; role: string }, now: Date =
     ? await prisma.liveSession.findMany({
         where: { courseId: { in: accessCourseIds }, scheduledAt: { gte: new Date(now.getTime() - 90 * 60 * 1000) }, cancelledAt: null },
         orderBy: { scheduledAt: "asc" },
-        select: { courseId: true, title: true, scheduledAt: true, meetingUrl: true, type: true }
+        select: { id: true, courseId: true, title: true, scheduledAt: true, type: true }
       })
     : [];
 
@@ -356,7 +356,8 @@ export async function getMySpace(user: { id: string; role: string }, now: Date =
         ? { id: next.id, title: next.title, moduleTitle: next.moduleTitle, href: `/learn/${e.course.slug}/${next.id}` }
         : null,
       nextLiveSession: session
-        ? { title: session.title, type: session.type, scheduledAt: session.scheduledAt, meetingUrl: session.meetingUrl }
+        ? // No raw link: students join from the classroom, which records the join.
+          { id: session.id, title: session.title, type: session.type, scheduledAt: session.scheduledAt, classroomUrl: `/classroom/${e.course.slug}` }
         : null,
       latestFeedback: feedback
         ? { assignmentTitle: feedback.assignment.title, score: feedback.score, feedback: feedback.feedback, gradedBy: feedback.gradedBy, gradedAt: feedback.gradedAt }
