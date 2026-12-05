@@ -8,6 +8,9 @@ section.
 
 | Task | Agent | Branch | Files / areas | Started |
 |---|---|---|---|---|
+| **EMS Phase 3: report card API** (built and pushed 2026-12-05; see "Report card API as built" below): rounds of report cards per course from exams, attendance, projects and quizzes; weights per course (default 60/15/15/10), grade bands (A 70+ … F below 45), tutor changes with reasons and comments, release with numbers, notifications and email, public check, admin revoke, CSV. | Claude Code | `claude/ems-report-cards` | `backend/` (schema + migration `20261207090000_report_cards`, new `lib/report-cards.ts`, new `routes/report-cards.ts`, `app.ts`, `__tests__/report-cards.test.ts`) | 2026-12-05 |
+| **EMS Phase 3: report card screens** (to do, brief below): student list + printable card, public check, tutor course and round pages, admin bands/weights. | Antigravity | `antigravity/ems-report-cards` (off `claude/ems-report-cards`) | new `src/app/report-cards/**`, new `src/app/verify/report/**`, new `src/app/instructor/report-cards/**`, new `src/components/report-cards/**`, dashboard link, navbar, Admin Settings card, `src/app/management/page.tsx` link, `src/types/lms.ts` | 2026-12-05 |
+| **EMS Phase 3: report card tests** (to do after the screens, brief below). | Copilot | `copilot/ems-report-cards-tests` (off `claude/ems-report-cards`) | `e2e/report-cards.spec.ts` (new), `backend/src/__tests__/report-cards-review.test.ts` (new), `backend/prisma/e2e-seed.ts` | 2026-12-05 |
 | **EMS Phase 2: classroom + Google Meet API** (built and pushed 2026-12-05; see "Classroom API as built" below): classroom per course (stream, comments, materials, people, my attendance), Meet rooms created per class via the Meet API (manual links when Google isn't set up), join through the site, attendance suggestions from Meet's list that tutors confirm, recordings found for tutors to publish, admin integration status. | Claude Code | `claude/ems-classroom` | `backend/` (schema + migration, new `lib/google-meet.ts`, new `lib/classroom.ts`, new `routes/classroom.ts`, `routes/attendance.ts`, `lib/live-sessions.ts`, `routes/admin.ts`, `routes/jobs.ts`, tests) | 2026-12-04 |
 | **EMS Phase 2: classroom screens** (done, `tsc --noEmit` & targeted `eslint` pass): built `/classroom`, `/classroom/[slug]` (header + Join class, Stream with pin/notify/comments, Live classes, Materials with reorder, People, My attendance), dashboard My classes card, course page Classroom link, tutor Google Meet toggle/retry/Sync now/attendance suggestions/publish recording in `instructor/attendance`, and Admin Settings → Integrations Google Meet card. | Antigravity | `antigravity/ems-classroom` (off `claude/ems-classroom`) | new `src/app/classroom/**`, new `src/components/classroom/**`, `src/app/instructor/attendance/page.tsx`, `src/app/admin/page.tsx` (Integrations card), dashboard card, course page link, `src/types/lms.ts` | 2026-12-04 |
 | **EMS Phase 2: classroom tests** (done 2026-12-05): `e2e/classroom.spec.ts` (8 browser tests) and `classroom-review.test.ts` (6 backend review tests, Google mocked), seed data in `e2e-seed.ts`. | Copilot | `copilot/ems-classroom-tests` (off `claude/ems-classroom`) | `e2e/classroom.spec.ts` (new), `backend/src/__tests__/classroom-review.test.ts` (new), `backend/prisma/e2e-seed.ts` | 2026-12-05 |
@@ -61,6 +64,98 @@ section.
 | **My Space API, Phase 1** (done; Codex findings fixed in fee8b17; browser-tested with the UI, awaiting merge): welcome-setup answers saved privately; one `GET /api/lms/my-space` with first name + Lagos-time greeting, per course tutor / class type / cohort countdown / progress / next lesson / next live class / latest feedback, this week's study time vs the student's own weekly hours, streak. Also: the student live-classes list no longer gives meeting links to unpaid registrations. API below. | Claude Code | `claude/my-space` | `backend/` (schema + migration, `lib/my-space.ts`, `routes/lms.ts`, `routes/attendance.ts`) | 2026-11-16 |
 | **My Space UI, Phase 1** (done, browser-tested end to end at 375px + desktop, awaiting merge): welcome setup, personal dashboard header, Continue-where-you-left-off, personal home for signed-in students, fix the 375px dashboard header overlap. Per the API below. | Antigravity | `antigravity/my-space-ui`, off `claude/my-space` | `src/app/dashboard/page.tsx`, new `src/app/welcome/page.tsx`, `src/app/page.tsx` / `src/components/Hero.tsx`, `src/context/LMSContext.tsx` | 2026-11-16 |
 | **Personalisation audit + My Space review** (done; 2 findings fixed): (1) walk the whole student journey (sign up → register → pay → confirmed → learn → feedback) at 375px and desktop, and list every spot that feels generic or impersonal (same for everyone, placeholder people/numbers, "Student" instead of their name, fake activity), with file:line and a one-line fix; (2) review `claude/my-space` for privacy (no other student's data, no meeting/lesson links before confirmation, staff behaviour) and the Lagos week/greeting edge cases; add tests in `backend/src/__tests__/` | Codex | `codex/my-space-review` | Read all; write `backend/src/__tests__/` + notes here | 2026-11-16 |
+
+### EMS Phase 3: report cards (plan and API, Claude Code)
+
+Roadmap: [BEMS EMS Roadmap](https://claude.ai/artifact/FRC28u4X6SZrSigUMyNnSL). Phase 3 turns what the site already records into **report cards**: one per student per course, made by the course's tutor in a **round** (e.g. "Mid-course report", "End of course report"), released together, printable as a PDF and checkable on a public page.
+
+**Defaults agreed 2026-12-05** (admins can change them; management hasn't set its own yet):
+- **Weights per course:** exams 60, attendance 15, projects 15, quizzes 10 (whole numbers adding up to 100). A part with nothing to count (e.g. a course with no exams yet) is left out and the others are scaled up, so the total is still out of 100.
+- **Grade bands:** A 70+ Excellent, B 60–69 Very good, C 50–59 Good, D 45–49 Pass, F below 45 Fail.
+- **No class position** unless an admin turns it on. **Tutor sign-off only:** the card says "Released by <tutor name>". No signature images.
+
+**What counts** (worked out in `backend/src/lib/report-cards.ts`, up to the round's "as of" date):
+- **Exams:** published exams that have closed **and whose results are released**. Best non-voided paper; missed or all-voided = 0. Exams closed but not released are listed as a warning to the tutor and not counted (a card must never show a result the student can't see).
+- **Attendance:** regular classes (not orientation, not cancelled) since the student registered, where the tutor took attendance. Present ÷ classes × 100.
+- **Projects:** graded scores. **FINAL** round: a project not handed in counts as 0. **MID** round: only graded work counts. Handed in but not graded never counts (warning to the tutor).
+- **Quizzes** (practice): best on-time score per quiz tried.
+
+**Flow:** tutor makes a round → the site works out every confirmed student's card (draft) → tutor reads the warnings, changes a score if needed (must give a reason; logged in the audit log), adds a comment → **Release** (final refresh, numbers like `BEMS-RC-2026-000123-K7QX`, in-app notification + email) → released cards are frozen. A wrong released card: an admin **revokes** it (reason required; the public check then says "revoked") and the tutor makes a new round. Students never see drafts.
+
+**Who can do what:** the course's tutors and admins make and release rounds; Management (`reports.view`) can look at every course's rounds read-only; admins (`courses.manage`) set course weights and revoke; admins (`settings.manage`) set the grade bands and the position switch.
+
+### Report card API as built (Claude Code, `claude/ems-report-cards`)
+
+Base `/api/report-cards`. Every body is JSON (**send `Content-Type: application/json`**, `apiFetch` doesn't). Errors are `{ error }` with 400 (bad input), 401, 403, 404, 409 (released, can't change), 429.
+
+Types (add to `src/types/lms.ts`):
+```ts
+type ComponentKey = "exams" | "attendance" | "projects" | "quizzes";
+interface ReportComponent {
+  key: ComponentKey; label: string; weight: number;
+  auto: number | null;   // what the site worked out (one decimal); null = nothing to count
+  score: number | null;  // what counts (tutor's change, else auto)
+  overridden: boolean; note: string | null;  // tutor's reason
+  detail: string;        // e.g. "Present at 7 of 8 classes"
+  items: { label: string; score: number | null; status: "scored" | "missed" | "voided" | "not_submitted" | "not_graded" | "present" | "absent" }[];
+}
+interface GradeBand { grade: string; min: number; remark: string }
+interface ReportCardFull {
+  id: string; number: string | null; status: "DRAFT" | "RELEASED" | "REVOKED";
+  student: { id: string; name: string }; course: { id: string; title: string; slug: string };
+  round: { id: string; title: string; kind: "MID" | "FINAL"; asOf: string };
+  components: ReportComponent[]; total: number | null; grade: string | null; remark: string | null;
+  position: number | null; classSize: number | null; scale: GradeBand[]; comment: string | null;
+  releasedAt: string | null; releasedByName: string | null; revokedAt: string | null; revokeReason: string | null;
+  verifyUrl: string | null; computedAt: string;
+}
+```
+
+Students:
+- `GET /mine` → `{ cards: [{ id, number, status: "RELEASED"|"REVOKED", course, title, kind, total, grade, remark, releasedAt }] }` (released only, newest first).
+- `GET /:id` → `{ card: ReportCardFull, access: "student"|"manage"|"view" }`. Students: own released cards only (drafts and others' cards are 404).
+
+Public:
+- `GET /verify/:number` → `{ valid, number, status, studentName, course, title, total, grade, remark, releasedAt, revokedAt }` or 404 `{ valid: false, error }`. No breakdown. 30 checks per 10 min per IP.
+
+Settings:
+- `GET /settings` (staff with report access) → `{ scale: GradeBand[], showPosition, defaults: { scale, weights }, canEdit }`.
+- `PUT /settings` (`settings.manage`) `{ scale?: GradeBand[] | null (null = defaults), showPosition?: boolean }` → same shape. Bands: 2–10, grade 1–3 chars, unique grades and minimums, one at 0, remark ≤ 40.
+
+Tutors / admins / management (`/manage`):
+- `GET /manage/courses` → `{ courses: [{ id, title, slug, access: "manage"|"view", weights, weightsAreDefault, roundCount, latestRound: { id, title, status, releasedAt, createdAt } | null }] }`. Tutors see their courses; admins and Management see all.
+- `GET /manage/courses/:courseId` → `{ course, access, weights, weightsAreDefault, canEditWeights, rounds: RoundSummary[] }` where `RoundSummary = { id, courseId, title, kind, asOf, status: "DRAFT"|"RELEASED", weights, showPosition, cardCount, releasedAt, releasedByName, createdAt, updatedAt }`.
+- `PUT /manage/courses/:courseId/weights` (`courses.manage`) `{ exams, attendance, projects, quizzes }` → `{ weights, weightsAreDefault: false }`. New and refreshed draft rounds use them.
+- `POST /manage/courses/:courseId/rounds` `{ title (≤120), kind: "MID"|"FINAL", asOf?: ISO (default now, not in the future) }` → 201 `RoundDetail`.
+- `GET /manage/rounds/:id` → `RoundDetail = { round: RoundSummary & { scale, course }, access, warnings: string[] | null, cards: [{ id, number, student: { id, name, email }, components, total, grade, remark, position, classSize, comment, revokedAt, revokeReason, computedAt }] }`. Opening a **draft** as a manager refreshes it, so `warnings` are current (null for released rounds and view-only).
+- `PATCH /manage/rounds/:id` `{ title?, kind?, asOf? }` (draft) → `RoundDetail`.
+- `DELETE /manage/rounds/:id` (draft) → 204.
+- `POST /manage/rounds/:id/refresh` (draft) → `RoundDetail`. Adds new students, re-reads weights and bands, keeps changes and comments.
+- `POST /manage/rounds/:id/release` (draft) → `RoundDetail` with numbers. Notifies and emails each student (link `/report-cards/<id>`).
+- `GET /manage/rounds/:id/export.csv` → CSV download.
+- `PATCH /manage/cards/:id` (draft) `{ comment?: string|null (≤1000), overrides?: { [key]: { score: 0-100 integer, note: required ≤300 } | null } }` (`null` = back to the site's score) → `{ card: ReportCardFull }`. Totals and positions of the whole round are redone.
+- `POST /manage/cards/:id/revoke` (`courses.manage`, released) `{ reason (≤300) }` → `{ card }`.
+
+### EMS Phase 3 report card screens brief (Antigravity)
+
+Branch **`antigravity/ems-report-cards`** off **`claude/ems-report-cards`** (the API is pushed). Build against the API above; don't change the backend. **Every `apiFetch` with a body needs `headers: { "Content-Type": "application/json" }`.** Our palette and fonts, Lagos time (`src/lib/lagos-time.ts`), check 375 px and 1366 px.
+
+1. **Student `/report-cards`:** list of released cards (course, title, grade badge, total, date; "Revoked" tag). Empty state: "No report cards yet. Your tutor releases them during and at the end of your course." Add a **Report cards** card/link on the dashboard and in the navbar's student menu.
+2. **`/report-cards/[id]` (the card, printable):** like `/receipts/[id]` (print CSS, "Download PDF" = `window.print()`, A4 portrait, fits one page). BEMS logo and name, "Report card", round title and kind, student, course, number, released date. A table of the four parts (part, weight %, score, detail), parts with nothing to count shown as "Not counted" with weight greyed; where `overridden`, a small "Adjusted by tutor" mark with the tutor's `note` in small text under the row. Total, grade and remark large; position "3rd of 24" only when `position` is set. Tutor's comment. "Released by {releasedByName}, Tutor". The grade band key (from `scale`). Footer: verify link plus a QR code (the `qrcode` package is already installed) to `verifyUrl`. `status === "REVOKED"`: a red banner with the reason, and no QR. Expandable per-part item lists on screen only (hidden in print).
+3. **Public `/verify/report/[number]`:** a check box like `/verify/[certNumber]`: valid (green: name, course, title, grade, total, date), revoked (red), not found. A field to type a number.
+4. **Tutor `/instructor/report-cards`:** courses (from `/manage/courses`) with the latest round and status → **course page** (`/instructor/report-cards/[courseId]`): weights (admins with `canEditWeights` edit them: four number fields that must add up to 100, with a live sum), the rounds list, and **New report cards** (title, Mid-course / End of course with one line each explaining the difference, "as of" date defaulting to now).
+5. **Round page** (`/instructor/report-cards/rounds/[id]`): warnings at the top (amber). A table: student, the four scores (adjusted ones marked), total, grade, position (when on), comment yes/no. Clicking a row opens a side panel: each part's items, "Change score" (score + required reason; "Use the site's score" to undo), comment box (1000 chars with counter), Save. Buttons: **Refresh**, **Download CSV**, **Delete draft**, **Release** (confirm dialog: "Release N report cards? Students are told by email and can't be changed after this."). Released: read-only, numbers shown, link to each card; admins see **Revoke** on each card (reason required). `access === "view"` (Management): read-only, no buttons except CSV.
+6. **Admin settings:** a "Report cards" card in Admin Settings: grade bands editor (add/remove rows, grade, minimum, remark; "Reset to defaults" sends `scale: null`) and a "Show class position" switch. Also link Management's portal (`/management`) to `/instructor/report-cards` for read-only viewing (check the instructor layout lets Management in; if it doesn't, add the pages under a route they can reach and say so in your notes).
+
+### EMS Phase 3 report card tests brief (Copilot)
+
+Branch **`copilot/ems-report-cards-tests`** off `claude/ems-report-cards`, after Claude says the screens are merged into it. Seed in `backend/prisma/e2e-seed.ts`: for the e2e course, one closed exam with released results and a paper for the seeded student, two past classes with attendance (present at one), one graded project. Write **`e2e/report-cards.spec.ts`**:
+- Tutor makes a Mid-course round, sees the student's scores and grade, changes the attendance score with a reason, adds a comment, releases (confirm dialog).
+- Student sees the dashboard link, the list, and the card (scores, grade, comment, "Adjusted by tutor"), and the print button; the card at 375 px has no sideways scroll.
+- The public check page with the card's number says valid; with a wrong number says not found.
+- Admin revokes the card; the check then says revoked and the student's card shows the banner.
+- A student can't open another student's card (404 page) and doesn't see a draft.
+Also **`backend/src/__tests__/report-cards-review.test.ts`**: try to break it (another course's tutor, a student editing, overrides out of range, releasing twice at the same time only notifies once, a refresh after release, a voided best paper, a student who joined after a class not marked absent for it).
 
 ### EMS Phase 2: online classroom + Google Meet (plan and API, Claude Code)
 

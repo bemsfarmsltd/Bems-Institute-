@@ -146,6 +146,7 @@ model User {
   examsCreated     Exam[]        @relation("ExamsCreated")
   examSessions     ExamSession[] @relation("ExamSessions")
   examGrants       ExamGrant[]   @relation("ExamGrants")
+  reportCards      ReportCard[]  @relation("ReportCards")
   classPosts       ClassPost[]    @relation("ClassPosts")
   classComments    ClassComment[] @relation("ClassComments")
   classJoins       ClassJoin[]    @relation("ClassJoins")
@@ -197,6 +198,10 @@ model SiteSettings {
   // Google Meet sync status for Admin -> Integrations (never any key).
   googleLastSyncAt  DateTime?
   googleLastError   String?
+  // Report card grade bands [{ grade, min, remark }] (lib/report-cards.ts
+  // DEFAULT_SCALE when null) and whether cards show a class position.
+  reportScale        Json?
+  reportShowPosition Boolean  @default(false)
   updatedAt         DateTime @updatedAt
 }
 
@@ -465,6 +470,9 @@ model Course {
   classPosts     ClassPost[]
   classMaterials ClassMaterial[]
   classSeen      ClassSeen[]
+  gradingPolicy  CourseGradingPolicy?
+  reportRounds   ReportRound[]
+  reportCards    ReportCard[]
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
 }
@@ -1529,4 +1537,81 @@ model ClassSeen {
   seenAt   DateTime @default(now())
 
   @@id([userId, courseId])
+}
+
+// ---- EMS Phase 3: report cards (routes/report-cards.ts) --------------------
+
+// How a course's report card total is made, in percent (sums to 100).
+// Courses without a row use DEFAULT_WEIGHTS in lib/report-cards.ts.
+model CourseGradingPolicy {
+  courseId         String   @id
+  course           Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  examWeight       Int      @default(60)
+  attendanceWeight Int      @default(15)
+  projectWeight    Int      @default(15)
+  quizWeight       Int      @default(10)
+  updatedById      String?
+  updatedAt        DateTime @updatedAt
+}
+
+// One issue of report cards for a course, e.g. "Mid-course report".
+model ReportRound {
+  id             String       @id @default(cuid())
+  courseId       String
+  course         Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title          String
+  // MID: only finished work counts. FINAL: projects not handed in count as 0.
+  kind           String       @default("FINAL")
+  // Work up to this moment counts.
+  asOf           DateTime
+  // The weights, grade bands and position setting used (copied from the
+  // course policy and site settings on every refresh while a draft).
+  weights        Json
+  scale          Json
+  showPosition   Boolean      @default(false)
+  // DRAFT | RELEASED
+  status         String       @default("DRAFT")
+  releasedAt     DateTime?
+  releasedById   String?
+  releasedByName String?
+  createdById    String?
+  cards          ReportCard[]
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([courseId])
+}
+
+// One student's card in a round. Scores are a snapshot, recomputed on
+// refresh while the round is a draft and frozen once it's released.
+model ReportCard {
+  id           String      @id @default(cuid())
+  roundId      String
+  round        ReportRound @relation(fields: [roundId], references: [id], onDelete: Cascade)
+  userId       String
+  user         User        @relation("ReportCards", fields: [userId], references: [id], onDelete: Cascade)
+  courseId     String
+  course       Course      @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  // Given at release, e.g. BEMS-RC-2026-000123-K7QX (the random end stops
+  // anyone guessing other students' numbers on the public check).
+  number       String?     @unique
+  // [{ key, label, weight, auto, score, overridden, note, detail, items }]
+  components   Json
+  // The tutor's changes: { exams: { score: 70, note: "..." } }
+  overrides    Json?
+  total        Int?
+  grade        String?
+  remark       String?
+  position     Int?
+  classSize    Int?
+  comment      String?     @db.Text
+  revokedAt    DateTime?
+  revokeReason String?
+  computedAt   DateTime    @default(now())
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  @@unique([roundId, userId])
+  @@index([userId])
+  @@index([courseId])
 }
