@@ -242,6 +242,9 @@ test("tutor adds and reorders classroom materials", async ({ page }) => {
       `https://materials.example.test/${encodeURIComponent(title)}`
     );
     await page.getByRole("button", { name: "Add material", exact: true }).click();
+    // Wait for the save to finish (the form clears) before typing the next one.
+    await expect(page.locator("main ul li").filter({ hasText: title })).toHaveCount(1);
+    await expect(page.getByPlaceholder("Title (e.g. Week 2 Slides)")).toHaveValue("");
   }
   const rows = page.locator("main ul li");
   await expect(rows.nth(0)).toContainText("E2E Slides");
