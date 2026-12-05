@@ -1382,7 +1382,7 @@ export interface PublicReportCardVerify {
   number?: string;
   status?: "RELEASED" | "REVOKED";
   studentName?: string;
-  course?: { id: string; title: string; slug: string };
+  course?: string; // the course title
   title?: string;
   total?: number | null;
   grade?: string | null;

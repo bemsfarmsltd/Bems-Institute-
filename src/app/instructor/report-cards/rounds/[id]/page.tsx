@@ -8,6 +8,7 @@ import { Footer } from "@/components/Footer";
 import { RequireRole } from "@/components/RequireRole";
 import { useLMS } from "@/context/LMSContext";
 import { apiFetch, API_BASE_URL } from "@/lib/api-client";
+import { reportItemResult } from "@/lib/report-card-labels";
 import type {
   ReportComponentKey,
   RoundCardRow,
@@ -461,7 +462,7 @@ function RoundDetailContent({ roundId }: { roundId: string }) {
                           <li key={idx} className="flex justify-between gap-2">
                             <span>{it.label}</span>
                             <span className="font-semibold">
-                              {it.score !== null ? `${it.score}%` : it.status}
+                              {reportItemResult(it)}
                             </span>
                           </li>
                         ))}

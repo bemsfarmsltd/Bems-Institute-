@@ -8,6 +8,7 @@ import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { apiFetch } from "@/lib/api-client";
 import { formatLagosDate } from "@/lib/lagos-time";
+import { reportItemResult } from "@/lib/report-card-labels";
 import type { ReportCardFull } from "@/types/lms";
 import {
   AlertCircle,
@@ -222,7 +223,7 @@ export default function PrintableReportCardPage({
                     <th className="px-4 py-3 font-bold">Component</th>
                     <th className="px-4 py-3 font-bold">Weight</th>
                     <th className="px-4 py-3 font-bold">Score</th>
-                    <th className="px-4 py-3 font-bold">Details</th>
+                    <th className="hidden sm:table-cell print:table-cell px-4 py-3 font-bold">Details</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -255,6 +256,9 @@ export default function PrintableReportCardPage({
                               )}
                               <span>{comp.label}</span>
                             </div>
+                            <p className="sm:hidden print:hidden mt-0.5 text-[11px] font-normal text-[#645F80]">
+                              {comp.detail}
+                            </p>
                             {comp.overridden && (
                               <div className="mt-1">
                                 <span className="inline-block px-2 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-bold">
@@ -284,13 +288,13 @@ export default function PrintableReportCardPage({
                               `${comp.score}%`
                             )}
                           </td>
-                          <td className="px-4 py-3 text-xs text-[#645F80]">
+                          <td className="hidden sm:table-cell print:table-cell px-4 py-3 text-xs text-[#645F80]">
                             {comp.detail}
                           </td>
                         </tr>
                         {expanded && comp.items.length > 0 && (
                           <tr className="print:hidden bg-[#FAF8FF]">
-                            <td colSpan={4} className="px-6 py-3">
+                            <td colSpan={4} className="px-4 sm:px-6 py-3">
                               <ul className="space-y-1 text-xs text-[#4A4568]">
                                 {comp.items.map((it, i) => (
                                   <li
@@ -299,7 +303,7 @@ export default function PrintableReportCardPage({
                                   >
                                     <span>{it.label}</span>
                                     <span className="font-semibold text-[#303654]">
-                                      {it.score !== null ? `${it.score}%` : it.status}
+                                      {reportItemResult(it)}
                                     </span>
                                   </li>
                                 ))}

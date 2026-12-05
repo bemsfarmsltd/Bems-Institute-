@@ -117,7 +117,7 @@ export default function VerifyReportCardPage({
               <div>
                 <dt className="text-[#645F80] font-semibold">Course</dt>
                 <dd className="font-bold text-sm text-[#303654] mt-0.5">
-                  {result.course?.title}
+                  {result.course}
                 </dd>
               </div>
               <div>

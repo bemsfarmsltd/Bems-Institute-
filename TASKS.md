@@ -147,6 +147,13 @@ Branch **`antigravity/ems-report-cards`** off **`claude/ems-report-cards`** (the
 5. **Round page** (`/instructor/report-cards/rounds/[id]`): warnings at the top (amber). A table: student, the four scores (adjusted ones marked), total, grade, position (when on), comment yes/no. Clicking a row opens a side panel: each part's items, "Change score" (score + required reason; "Use the site's score" to undo), comment box (1000 chars with counter), Save. Buttons: **Refresh**, **Download CSV**, **Delete draft**, **Release** (confirm dialog: "Release N report cards? Students are told by email and can't be changed after this."). Released: read-only, numbers shown, link to each card; admins see **Revoke** on each card (reason required). `access === "view"` (Management): read-only, no buttons except CSV.
 6. **Admin settings:** a "Report cards" card in Admin Settings: grade bands editor (add/remove rows, grade, minimum, remark; "Reset to defaults" sends `scale: null`) and a "Show class position" switch. Also link Management's portal (`/management`) to `/instructor/report-cards` for read-only viewing (check the instructor layout lets Management in; if it doesn't, add the pages under a route they can reach and say so in your notes).
 
+### Report card screens QA (Claude Code, 2026-12-05)
+
+Merged `antigravity/ems-report-cards` into `claude/ems-report-cards` and browser-tested it locally as a tutor, a student, an admin, Management and a visitor, at 375 and 1366 px. The full flow works: make a round, see the warnings, change a score with a reason, add a comment, release (numbers, notifications), the student's list, card, dashboard card and PDF print, the public check (valid, not found, revoked), admin revoke, grade band settings, course weights (admins only; tutors see them read-only), and Management read-only with CSV. No page errors, no sideways scroll. Fixed:
+- The public check page showed no course name (the API sends `course` as the title string).
+- Item lines showed raw codes like `not_graded`; they now read "Not graded yet", "Missed (0%)", "Present" and so on (`src/lib/report-card-labels.ts`).
+- On phones the card's parts table cut off the Details column; details now sit under each part's name below 640 px (print keeps the column).
+
 ### EMS Phase 3 report card tests brief (Copilot)
 
 Branch **`copilot/ems-report-cards-tests`** off `claude/ems-report-cards`, after Claude says the screens are merged into it. Seed in `backend/prisma/e2e-seed.ts`: for the e2e course, one closed exam with released results and a paper for the seeded student, two past classes with attendance (present at one), one graded project. Write **`e2e/report-cards.spec.ts`**:
