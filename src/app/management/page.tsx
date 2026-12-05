@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { PortalGuard } from "@/components/PortalGuard";
@@ -63,13 +64,21 @@ function ManagementPortalContent() {
               Analytics, Outcomes &amp; Audit
             </h1>
           </div>
-          <button
-            type="button"
-            onClick={() => void loadManagementData()}
-            className="m-press self-start sm:self-auto inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#AE54C6] text-white text-xs font-bold cursor-pointer"
-          >
-            <RefreshCw className="w-3.5 h-3.5" /> Refresh
-          </button>
+          <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
+            <Link
+              href="/instructor/report-cards"
+              className="m-press inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white border border-[#F1E2F5] text-[#303654] text-xs font-bold hover:border-[#AE54C6]"
+            >
+              Report cards
+            </Link>
+            <button
+              type="button"
+              onClick={() => void loadManagementData()}
+              className="m-press inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#AE54C6] text-white text-xs font-bold cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5" /> Refresh
+            </button>
+          </div>
         </div>
 
         <div className="flex flex-wrap gap-2">
