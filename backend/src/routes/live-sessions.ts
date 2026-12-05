@@ -42,9 +42,11 @@ function view(s: Row, access: Set<string> | "all", now: Date) {
     cancelReason: s.cancelledAt ? s.cancelReason : null,
     // You're a confirmed student of this course (or teaching staff).
     hasAccess: member,
-    // The link is always the members' own; the page shows "Join" from 15
-    // minutes before the start (status STARTING_SOON / LIVE_NOW).
-    joinUrl: member && open ? s.meetingUrl : null,
+    // Students join from the course classroom (POST /api/classroom/sessions/:id/join
+    // records the join and checks the window), so only teaching staff get
+    // the raw link here.
+    joinUrl: access === "all" && open ? s.meetingUrl : null,
+    classroomUrl: member ? `/classroom/${s.course.slug}` : null,
     recordingUrl: member ? s.recordingUrl : null,
     hasRecording: Boolean(s.recordingUrl)
   };

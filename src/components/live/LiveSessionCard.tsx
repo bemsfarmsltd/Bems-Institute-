@@ -184,6 +184,14 @@ export function LiveSessionCard({
                 Recording available to enrolled students
               </span>
             ) : null
+          ) : session.hasAccess && !session.joinUrl && session.classroomUrl ? (
+            // Students join from their classroom, which records the join.
+            <Link
+              href={session.classroomUrl}
+              className="m-press inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#AE54C6] hover:bg-[#933EB0] text-white text-xs font-bold"
+            >
+              <Video className="w-3.5 h-3.5" /> {isLive || isStartingSoon ? "Join in your classroom" : "Open your classroom"}
+            </Link>
           ) : session.hasAccess ? (
             (isLive || isStartingSoon) && session.joinUrl ? (
               <a

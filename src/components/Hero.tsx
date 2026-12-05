@@ -12,7 +12,6 @@ import {
   Calendar,
   ChevronLeft,
   ChevronRight,
-  ExternalLink,
   Flame,
   MapPin,
   Pause,
@@ -260,15 +259,13 @@ export function Hero() {
                         </p>
                       )}
                     </div>
-                    {primaryCourse.nextLiveSession?.meetingUrl && (
-                      <a
-                        href={primaryCourse.nextLiveSession.meetingUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                    {primaryCourse.nextLiveSession?.classroomUrl && (
+                      <Link
+                        href={primaryCourse.nextLiveSession.classroomUrl}
                         className="m-press self-start inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700"
                       >
-                        Join Session <ExternalLink className="w-3.5 h-3.5" />
-                      </a>
+                        Go to class
+                      </Link>
                     )}
                   </div>
                 </div>

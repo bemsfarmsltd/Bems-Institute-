@@ -88,7 +88,7 @@ test("a visitor can view a public session and download its calendar without a jo
   expect(calendarContents).not.toContain(PUBLIC_MEETING_URL);
 });
 
-test("a confirmed student sees the students-only session and its join link", async ({ page }) => {
+test("a confirmed student sees the students-only session and joins from the classroom", async ({ page }) => {
   await signInAs(page, "student");
   await page.goto("/live");
   await expect(page.getByRole("heading", { name: "Live sessions", level: 1 })).toBeVisible();
@@ -96,8 +96,9 @@ test("a confirmed student sees the students-only session and its join link", asy
   const studentsSession = page.locator("article").filter({ hasText: STUDENTS_SESSION_TITLE });
   await expect(studentsSession).toBeVisible();
   await expect(
-    studentsSession.getByRole("link", { name: "Join", exact: true })
-  ).toHaveAttribute("href", STUDENTS_MEETING_URL);
+    studentsSession.getByRole("link", { name: "Join in your classroom", exact: true })
+  ).toHaveAttribute("href", "/classroom/e2e-quiz-course");
+  await expect(page.locator(`a[href="${STUDENTS_MEETING_URL}"]`)).toHaveCount(0);
 });
 
 test("a tutor can schedule, edit, and cancel a live session", async ({ page }) => {

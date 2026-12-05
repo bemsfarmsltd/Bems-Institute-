@@ -146,6 +146,10 @@ model User {
   examsCreated     Exam[]        @relation("ExamsCreated")
   examSessions     ExamSession[] @relation("ExamSessions")
   examGrants       ExamGrant[]   @relation("ExamGrants")
+  classPosts       ClassPost[]    @relation("ClassPosts")
+  classComments    ClassComment[] @relation("ClassComments")
+  classJoins       ClassJoin[]    @relation("ClassJoins")
+  classSeen        ClassSeen[]    @relation("ClassSeen")
   jobPlacements        JobPlacement[]
   reviews              Review[]
   qrCampaigns          QrCampaign[]
@@ -190,6 +194,9 @@ model SiteSettings {
   targetStudents    Int      @default(0)
   targetRevenue     Int      @default(0)
   estimatedAdViews  Int      @default(0)
+  // Google Meet sync status for Admin -> Integrations (never any key).
+  googleLastSyncAt  DateTime?
+  googleLastError   String?
   updatedAt         DateTime @updatedAt
 }
 
@@ -347,8 +354,23 @@ model LiveSession {
   visibility      String    @default("PUBLIC")
   cancelledAt     DateTime?
   cancelReason    String?
+  // EMS Phase 2 (lib/google-meet.ts). GOOGLE_MEET: the server created the
+  // room (meetSpace = "spaces/..."); MANUAL: a pasted link, or none.
+  meetProvider       String    @default("MANUAL")
+  meetSpace          String?
+  meetingCode        String?
+  // OPEN: anyone with the link joins; ASK: the tutor admits people.
+  meetAccess         String    @default("OPEN")
+  // Why Google refused to create the room (no secrets), for Retry.
+  meetError          String?
+  attendanceSyncedAt DateTime?
+  // A recording sync found in the organizer's Drive; recordingUrl is only
+  // set when the tutor publishes it.
+  recordingFoundUrl  String?
   createdAt   DateTime @default(now())
   attendance  AttendanceRecord[]
+  joins            ClassJoin[]
+  meetParticipants MeetParticipant[]
 
   @@index([courseId])
 }
@@ -393,6 +415,10 @@ model AttendanceRecord {
   user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   present   Boolean
   markedAt  DateTime    @default(now())
+  // MANUAL | MEET_SUGGESTION (accepted from the Meet attendance list).
+  source    String      @default("MANUAL")
+  // Minutes in the Meet call, when known.
+  minutes   Int?
 
   @@unique([sessionId, userId])
   @@index([userId])
@@ -436,6 +462,9 @@ model Course {
   reviews Review[]
   instructors  CourseInstructor[]
   exams        Exam[]
+  classPosts     ClassPost[]
+  classMaterials ClassMaterial[]
+  classSeen      ClassSeen[]
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
 }
@@ -1410,4 +1439,94 @@ model ExamGrant {
   updatedAt     DateTime  @updatedAt
 
   @@unique([examId, userId])
+}
+
+// ---- EMS Phase 2: course classroom (routes/classroom.ts) -------------------
+
+// A tutor's announcement on the course stream.
+model ClassPost {
+  id        String         @id @default(cuid())
+  courseId  String
+  course    Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User           @relation("ClassPosts", fields: [authorId], references: [id], onDelete: Cascade)
+  body      String         @db.Text
+  linkUrl   String?
+  pinned    Boolean        @default(false)
+  editedAt  DateTime?
+  deletedAt DateTime?
+  createdAt DateTime       @default(now())
+  comments  ClassComment[]
+
+  @@index([courseId, createdAt])
+}
+
+model ClassComment {
+  id        String    @id @default(cuid())
+  postId    String
+  post      ClassPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User      @relation("ClassComments", fields: [authorId], references: [id], onDelete: Cascade)
+  body      String    @db.Text
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([postId, createdAt])
+  @@index([authorId, createdAt])
+}
+
+// A link (Drive, YouTube...) on the class Materials tab.
+model ClassMaterial {
+  id          String   @id @default(cuid())
+  courseId    String
+  course      Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title       String
+  description String?  @db.Text
+  url         String
+  position    Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([courseId, position])
+}
+
+// "Join class" pressed on the site (one row per press).
+model ClassJoin {
+  id        String      @id @default(cuid())
+  sessionId String
+  session   LiveSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User        @relation("ClassJoins", fields: [userId], references: [id], onDelete: Cascade)
+  joinedAt  DateTime    @default(now())
+
+  @@index([sessionId, userId])
+}
+
+// One person on a Meet attendance list (conferenceRecords.participants).
+model MeetParticipant {
+  id            String      @id @default(cuid())
+  sessionId     String
+  session       LiveSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  // Google's resource name: conferenceRecords/{c}/participants/{p}.
+  participant   String
+  displayName   String
+  googleUser    String?
+  firstJoinAt   DateTime?
+  lastLeaveAt   DateTime?
+  minutes       Int         @default(0)
+  // The student this name was matched to (a suggestion only).
+  matchedUserId String?
+
+  @@unique([sessionId, participant])
+}
+
+// When a member last opened the class stream ("N new posts").
+model ClassSeen {
+  userId   String
+  user     User     @relation("ClassSeen", fields: [userId], references: [id], onDelete: Cascade)
+  courseId String
+  course   Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  seenAt   DateTime @default(now())
+
+  @@id([userId, courseId])
 }

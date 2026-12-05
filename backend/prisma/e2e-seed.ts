@@ -381,6 +381,130 @@ async function main() {
       });
     }
 
+    const classroomTutor = await prisma.user.findUniqueOrThrow({
+      where: { email: "e2e-tutor@example.test" },
+      select: { id: true }
+    });
+    await prisma.courseInstructor.upsert({
+      where: {
+        userId_courseId: { userId: classroomTutor.id, courseId: course.id }
+      },
+      update: {},
+      create: { userId: classroomTutor.id, courseId: course.id }
+    });
+    const classroomStudent = await prisma.user.findUniqueOrThrow({
+      where: { email: E2E_POINTS_STUDENTS.desktop.email },
+      select: { id: true }
+    });
+
+    const classroomSessions = [
+      {
+        id: "e2e-classroom-soon",
+        title: "E2E Classroom Starting Soon",
+        scheduledAt: new Date(Date.now() + 30 * 60 * 1000),
+        durationMinutes: 60,
+        meetingUrl: "https://meet.example.test/e2e-classroom-soon",
+        recordingUrl: null,
+        meetProvider: "MANUAL",
+        meetSpace: null,
+        attendanceSyncedAt: null
+      },
+      {
+        id: "e2e-classroom-past",
+        title: "E2E Classroom Past Session",
+        scheduledAt: new Date(Date.now() - 3 * 60 * 60 * 1000),
+        durationMinutes: 60,
+        meetingUrl: "https://meet.example.test/e2e-classroom-past",
+        recordingUrl: "https://drive.example.test/e2e-classroom-recording",
+        meetProvider: "MANUAL",
+        meetSpace: null,
+        attendanceSyncedAt: null
+      },
+      {
+        id: "e2e-classroom-suggestions",
+        title: "E2E Classroom Attendance Suggestions",
+        scheduledAt: new Date(Date.now() - 2 * 60 * 60 * 1000),
+        durationMinutes: 60,
+        meetingUrl: "https://meet.example.test/e2e-classroom-suggestions",
+        recordingUrl: null,
+        meetProvider: "GOOGLE_MEET",
+        meetSpace: "spaces/e2e-classroom-suggestions",
+        attendanceSyncedAt: new Date()
+      }
+    ];
+
+    for (const session of classroomSessions) {
+      await prisma.liveSession.upsert({
+        where: { id: session.id },
+        update: {
+          ...session,
+          courseId: course.id,
+          description: "Seeded for EMS classroom browser tests.",
+          location: "ONLINE",
+          visibility: "STUDENTS",
+          cancelledAt: null,
+          cancelReason: null,
+          meetAccess: "OPEN",
+          meetError: null,
+          recordingFoundUrl: null,
+          type: "CLASS"
+        },
+        create: {
+          ...session,
+          courseId: course.id,
+          description: "Seeded for EMS classroom browser tests.",
+          location: "ONLINE",
+          visibility: "STUDENTS",
+          cancelledAt: null,
+          cancelReason: null,
+          meetAccess: "OPEN",
+          meetError: null,
+          recordingFoundUrl: null,
+          type: "CLASS"
+        }
+      });
+    }
+
+    await prisma.classJoin.deleteMany({
+      where: {
+        sessionId: {
+          in: ["e2e-classroom-soon", "e2e-classroom-past", "e2e-classroom-suggestions"]
+        }
+      }
+    });
+    await prisma.meetParticipant.deleteMany({
+      where: { sessionId: "e2e-classroom-suggestions" }
+    });
+    await prisma.attendanceRecord.deleteMany({
+      where: {
+        sessionId: {
+          in: ["e2e-classroom-soon", "e2e-classroom-past", "e2e-classroom-suggestions"]
+        }
+      }
+    });
+    await prisma.attendanceRecord.create({
+      data: {
+        sessionId: "e2e-classroom-past",
+        userId: classroomStudent.id,
+        present: true
+      }
+    });
+    await prisma.classJoin.create({
+      data: {
+        sessionId: "e2e-classroom-suggestions",
+        userId: classroomStudent.id
+      }
+    });
+    await prisma.meetParticipant.create({
+      data: {
+        sessionId: "e2e-classroom-suggestions",
+        participant: "conferenceRecords/e2e/participants/classroom-student",
+        displayName: E2E_POINTS_STUDENTS.desktop.name,
+        minutes: 45,
+        matchedUserId: classroomStudent.id
+      }
+    });
+
     const leaderboardPeer = await prisma.user.upsert({
       where: { email: E2E_LEADERBOARD_PEER.email },
       update: {

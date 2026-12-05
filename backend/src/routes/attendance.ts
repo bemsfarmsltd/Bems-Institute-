@@ -1,10 +1,12 @@
 import { Router } from "express";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser, isStaff, isAdmin, isLearner, hasCourseAccess } from "@/lib/api-auth";
-import { checkAndNotifyMissedClasses, notifyWelcomeSessionNoShow } from "@/lib/attendance";
+import { writeAttendance } from "@/lib/attendance";
 import { createNotification } from "@/lib/notifications";
 import { sendPush } from "@/lib/push";
 import { parseSessionFields, SessionInputError } from "@/lib/live-sessions";
+import { isMeetConfigured } from "@/lib/google-meet";
+import { closeMeet, setupMeet } from "@/lib/classroom";
 
 const router = Router();
 
@@ -36,8 +38,15 @@ router.get("/sessions", async (req, res) => {
       visibility: s.visibility,
       cancelledAt: s.cancelledAt,
       cancelReason: s.cancelReason,
-      markedCount: s._count.attendance
-    }))
+      markedCount: s._count.attendance,
+      meetProvider: s.meetProvider,
+      meetAccess: s.meetAccess,
+      meetError: s.meetError,
+      attendanceSyncedAt: s.attendanceSyncedAt,
+      recordingFoundUrl: s.recordingFoundUrl
+    })),
+    // Google Meet is set up: the scheduling form offers "Create a Google Meet automatically".
+    meetAvailable: isMeetConfigured()
   });
 });
 
@@ -80,7 +89,8 @@ router.patch("/sessions/:id", async (req, res) => {
   if (!existing) {
     return res.status(404).json({ error: "Session not found." });
   }
-  const updated = await prisma.liveSession.update({ where: { id: existing.id }, data: fields });
+  const manualLink = fields.meetingUrl !== undefined && fields.meetingUrl !== existing.meetingUrl;
+  const updated = await prisma.liveSession.update({ where: { id: existing.id }, data: { ...fields, ...(manualLink ? { meetProvider: "MANUAL" } : {}) } });
   const moved = fields.scheduledAt && fields.scheduledAt.getTime() !== existing.scheduledAt.getTime();
   if (moved && !existing.cancelledAt && updated.scheduledAt > new Date()) {
     await tellStudents(existing.courseId, `Live session moved: ${updated.title}`, `${existing.course.title}: now ${lagosWhen(updated.scheduledAt)} (Lagos time).`, existing.id);
@@ -99,6 +109,7 @@ router.post("/sessions/:id/cancel", async (req, res) => {
   if (!existing) return res.status(404).json({ error: "Session not found." });
   const claimed = await prisma.liveSession.updateMany({ where: { id: existing.id, cancelledAt: null }, data: { cancelledAt: new Date(), cancelReason: reason || null } });
   if (claimed.count === 0) return res.status(409).json({ error: "This session is already cancelled." });
+  await closeMeet(existing);
   if (existing.scheduledAt > new Date()) {
     await tellStudents(existing.courseId, `Live session cancelled: ${existing.title}`, `${existing.course.title}, ${lagosWhen(existing.scheduledAt)}.${reason ? ` ${reason}` : ""}`, existing.id);
   }
@@ -124,10 +135,14 @@ router.post("/sessions", async (req, res) => {
   const course = await prisma.course.findUnique({ where: { id: courseId }, select: { id: true } });
   if (!course) return res.status(404).json({ error: "Course not found." });
 
+  const meetAccess = body.meetAccess === "ASK" ? "ASK" : "OPEN";
+  // createMeet defaults to on when Google is set up and no link was pasted.
+  const createMeet = isMeetConfigured() && (body.createMeet === undefined ? !fields.meetingUrl : body.createMeet === true);
   const created = await prisma.liveSession.create({
-    data: { ...fields, courseId, title: fields.title!, scheduledAt: fields.scheduledAt!, type: fields.type ?? "CLASS" }
+    data: { ...fields, courseId, title: fields.title!, scheduledAt: fields.scheduledAt!, type: fields.type ?? "CLASS", meetAccess }
   });
-  return res.json({ session: created });
+  // A Google refusal still saves the class, with meetError for Retry.
+  return res.json({ session: createMeet ? await setupMeet(created.id, meetAccess) : created, meetAvailable: isMeetConfigured() });
 });
 
 // Upcoming/live sessions this caller can see — students only see sessions
@@ -168,7 +183,7 @@ router.get("/live", async (req, res) => {
       OR: [{ scheduledAt: { gte: windowStart }, cancelledAt: null }, { recordingUrl: { not: null } }],
       ...(courseIds ? { courseId: { in: courseIds } } : {})
     },
-    include: { course: { select: { title: true, tutor: true, tutorRole: true } } },
+    include: { course: { select: { title: true, slug: true, tutor: true, tutorRole: true } } },
     orderBy: { scheduledAt: "desc" }
   });
 
@@ -191,7 +206,9 @@ router.get("/live", async (req, res) => {
         instructorRole: s.course.tutorRole,
         title: s.title,
         scheduledAt: s.scheduledAt,
-        meetingUrl: s.meetingUrl,
+        // Students join from the classroom (which records the join).
+        meetingUrl: isStaff(session) ? s.meetingUrl : null,
+        classroomUrl: `/classroom/${s.course.slug}`,
         recordingUrl: s.recordingUrl,
         status
       };
@@ -263,42 +280,8 @@ router.post("/sessions/:id/mark", async (req, res) => {
     return res.status(400).json({ error: "records must be a non-empty array of { userId, present }." });
   }
 
-  // Only mark students actually enrolled in this session's course — without
-  // this, any valid user id in the system could get an attendance record
-  // (present or absent) for a course they never enrolled in.
-  const enrolledIds = new Set(
-    (await prisma.enrollment.findMany({ where: { courseId: liveSession.courseId }, select: { userId: true } })).map(
-      (e) => e.userId
-    )
-  );
-  const valid = typeValid.filter((r: { userId: string; present: boolean }) => enrolledIds.has(r.userId));
-  const skipped = typeValid.length - valid.length;
-
-  for (const r of valid) {
-    await prisma.attendanceRecord.upsert({
-      where: { sessionId_userId: { sessionId: liveSession.id, userId: r.userId } },
-      update: { present: r.present, markedAt: new Date() },
-      create: { sessionId: liveSession.id, userId: r.userId, present: r.present }
-    });
-  }
-
-  // Not awaited — both checks wait ~2s per student to confirm real WhatsApp
-  // delivery, which would make marking attendance for a class with several
-  // no-shows take tens of seconds if awaited in this loop. Already
-  // fire-and-forget (errors swallowed below); finishes in the background
-  // after the response is sent.
-  for (const r of valid.filter((v: { userId: string; present: boolean }) => !v.present)) {
-    if (liveSession.type === "WELCOME") {
-      // A welcome session only happens once per cohort — unlike a regular
-      // class, a single miss is already the full no-show, so this notifies
-      // immediately rather than waiting for a "missed 2 in a row" pattern.
-      notifyWelcomeSessionNoShow(r.userId, liveSession.title).catch(() => null);
-    } else {
-      checkAndNotifyMissedClasses(r.userId, liveSession.courseId).catch(() => null);
-    }
-  }
-
-  return res.json({ ok: true, marked: valid.length, skippedNotEnrolled: skipped });
+  const result = await writeAttendance(liveSession, typeValid.map((r: { userId: string; present: boolean }) => ({ userId: r.userId, present: r.present })));
+  return res.json({ ok: true, ...result });
 });
 
 // A student's own attendance history for a course, for their dashboard.

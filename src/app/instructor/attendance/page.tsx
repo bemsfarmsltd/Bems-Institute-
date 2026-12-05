@@ -13,7 +13,11 @@ import {
   formatLagosDateTimeFull,
   formatLiveLocation
 } from "@/components/live/LiveSessionCard";
-import type { LiveSessionLocation, LiveSessionVisibility } from "@/types/lms";
+import type {
+  AttendanceSuggestionsResponse,
+  LiveSessionLocation,
+  LiveSessionVisibility
+} from "@/types/lms";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -36,6 +40,11 @@ interface LiveSessionRow {
   visibility?: LiveSessionVisibility;
   meetingUrl?: string | null;
   recordingUrl: string | null;
+  recordingFoundUrl?: string | null;
+  meetProvider?: "GOOGLE_MEET" | "MANUAL";
+  meetAccess?: "OPEN" | "ASK";
+  meetError?: string | null;
+  attendanceSyncedAt?: string | null;
   cancelledAt?: string | null;
   cancelReason?: string | null;
   courseId: string;
@@ -76,6 +85,17 @@ function InstructorAttendanceContent() {
   const [newDescription, setNewDescription] = useState("");
   const [newMeetingUrl, setNewMeetingUrl] = useState("");
   const [newType, setNewType] = useState<"CLASS" | "WELCOME">("CLASS");
+  const [meetAvailable, setMeetAvailable] = useState(false);
+  const [createMeet, setCreateMeet] = useState(true);
+  const [newMeetAccess, setNewMeetAccess] = useState<"OPEN" | "ASK">("OPEN");
+
+  // Meet sync & suggestions state
+  const [suggestions, setSuggestions] = useState<AttendanceSuggestionsResponse | null>(null);
+  const [suggestionMarks, setSuggestionMarks] = useState<Record<string, boolean>>({});
+  const [syncingMeet, setSyncingMeet] = useState(false);
+  const [acceptingSuggestions, setAcceptingSuggestions] = useState(false);
+  const [retryingMeetId, setRetryingMeetId] = useState<string | null>(null);
+  const [publishingRec, setPublishingRec] = useState(false);
 
   // Edit modal state
   const [editingSession, setEditingSession] = useState<LiveSessionRow | null>(null);
@@ -111,6 +131,9 @@ function InstructorAttendanceContent() {
     if (res.ok) {
       const data = await res.json();
       setSessions(Array.isArray(data.sessions) ? data.sessions : []);
+      if (typeof data.meetAvailable === "boolean") {
+        setMeetAvailable(data.meetAvailable);
+      }
     }
   }, []);
 
@@ -134,9 +157,36 @@ function InstructorAttendanceContent() {
     }
   };
 
+  const loadSuggestions = useCallback(async (sessionId: string) => {
+    const res = await apiFetch(
+      `/api/classroom/sessions/${encodeURIComponent(sessionId)}/attendance-suggestions`
+    );
+    if (res.ok) {
+      const data = (await res.json()) as AttendanceSuggestionsResponse;
+      setSuggestions(data);
+      const nextMarks: Record<string, boolean> = {};
+      for (const row of data.rows) {
+        if (row.suggestion === "present") nextMarks[row.student.id] = true;
+        else if (row.suggestion === "absent") nextMarks[row.student.id] = false;
+        else if (row.current !== null) nextMarks[row.student.id] = row.current;
+      }
+      setSuggestionMarks(nextMarks);
+    } else {
+      setSuggestions(null);
+    }
+  }, []);
+
   useEffect(() => {
-    if (selectedSessionId) void loadRoster(selectedSessionId);
-  }, [selectedSessionId]);
+    const t = window.setTimeout(() => {
+      if (selectedSessionId) {
+        void loadRoster(selectedSessionId);
+        void loadSuggestions(selectedSessionId);
+      } else {
+        setSuggestions(null);
+      }
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, [selectedSessionId, loadSuggestions]);
 
   const handleCreateSession = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -160,7 +210,8 @@ function InstructorAttendanceContent() {
           visibility: newVisibility,
           description: newDescription.trim() || undefined,
           meetingUrl: newMeetingUrl.trim() || undefined,
-          type: newType
+          type: newType,
+          ...(meetAvailable ? { createMeet, meetAccess: newMeetAccess } : {})
         })
       });
       const data = await res.json().catch(() => ({}));
@@ -476,6 +527,35 @@ function InstructorAttendanceContent() {
                 )}
               </div>
 
+              {meetAvailable && (
+                <div className="rounded-xl border border-[#E8E4F0] bg-[#FAF8FF] p-3 space-y-2.5">
+                  <label className="flex items-center gap-2 text-xs font-bold text-[#303654] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={createMeet}
+                      onChange={(e) => setCreateMeet(e.target.checked)}
+                    />
+                    Create a Google Meet automatically
+                  </label>
+                  {createMeet && (
+                    <div>
+                      <label htmlFor="new-meet-access" className="block text-[11px] font-bold text-[#645F80] mb-1">
+                        Google Meet access
+                      </label>
+                      <select
+                        id="new-meet-access"
+                        value={newMeetAccess}
+                        onChange={(e) => setNewMeetAccess(e.target.value as "OPEN" | "ASK")}
+                        className="w-full px-3 py-2 rounded-lg border border-[#F1E2F5] text-xs bg-white"
+                      >
+                        <option value="OPEN">Open to students with the link</option>
+                        <option value="ASK">Ask to join (tutor admits)</option>
+                      </select>
+                    </div>
+                  )}
+                </div>
+              )}
+
               <Button type="submit" size="sm" disabled={creating} className="w-full">
                 {creating ? "Creating…" : "Create Session"}
               </Button>
@@ -525,6 +605,36 @@ function InstructorAttendanceContent() {
                       </p>
                     )}
 
+                    {s.meetError && (
+                      <div className="rounded-lg bg-rose-50 border border-rose-200 px-2.5 py-2 flex items-center justify-between gap-2 text-[11px] text-rose-700">
+                        <span className="truncate">Meet error: {s.meetError}</span>
+                        <button
+                          type="button"
+                          disabled={retryingMeetId === s.id}
+                          onClick={async (e) => {
+                            e.stopPropagation();
+                            setRetryingMeetId(s.id);
+                            try {
+                              await apiFetch(
+                                `/api/classroom/sessions/${encodeURIComponent(s.id)}/meet`,
+                                {
+                                  method: "POST",
+                                  headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify({})
+                                }
+                              );
+                              await loadSessions(courseId);
+                            } finally {
+                              setRetryingMeetId(null);
+                            }
+                          }}
+                          className="shrink-0 px-2 py-1 rounded bg-white border border-rose-300 font-bold hover:bg-rose-100 cursor-pointer"
+                        >
+                          {retryingMeetId === s.id ? "Retrying…" : "Retry"}
+                        </button>
+                      </div>
+                    )}
+
                     <div
                       className="flex flex-wrap items-center gap-2 pt-1"
                       onClick={(e) => e.stopPropagation()}
@@ -558,7 +668,181 @@ function InstructorAttendanceContent() {
           </div>
 
           {/* Right: roster marking */}
-          <div className="lg:col-span-7">
+          <div className="lg:col-span-7 space-y-6">
+            {selectedSessionId && (
+              <div className="bg-white border border-[#F1E2F5] rounded-3xl p-6 shadow-md space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-base font-black text-[#303654]">
+                      Google Meet Sync &amp; Suggestions
+                    </h2>
+                    <p className="text-[11px] text-[#645F80]">
+                      {suggestions?.syncedAt
+                        ? `Last synced ${formatLagosDateTimeFull(suggestions.syncedAt)}`
+                        : "Pull Meet participants and recordings, then confirm attendance."}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={syncingMeet}
+                      onClick={async () => {
+                        setSyncingMeet(true);
+                        setError(null);
+                        try {
+                          const res = await apiFetch(
+                            `/api/classroom/sessions/${encodeURIComponent(selectedSessionId)}/sync`,
+                            {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({})
+                            }
+                          );
+                          if (!res.ok) {
+                            const d = await res.json().catch(() => ({}));
+                            setError(d?.error || "Could not sync Google Meet.");
+                          } else {
+                            await loadSessions(courseId);
+                            await loadSuggestions(selectedSessionId);
+                            setNotice("Google Meet synced.");
+                          }
+                        } finally {
+                          setSyncingMeet(false);
+                        }
+                      }}
+                      className="px-3.5 py-2 rounded-xl border border-[#D9D3E6] text-xs font-bold text-[#303654] hover:border-[#AE54C6] cursor-pointer disabled:opacity-50"
+                    >
+                      {syncingMeet ? "Syncing…" : "Sync now"}
+                    </button>
+
+                    {(() => {
+                      const activeSess = sessions.find((x) => x.id === selectedSessionId);
+                      if (!activeSess?.recordingFoundUrl || activeSess.recordingUrl) return null;
+                      return (
+                        <button
+                          type="button"
+                          disabled={publishingRec}
+                          onClick={async () => {
+                            setPublishingRec(true);
+                            try {
+                              const res = await apiFetch(
+                                `/api/classroom/sessions/${encodeURIComponent(selectedSessionId)}/recording`,
+                                {
+                                  method: "POST",
+                                  headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify({ url: activeSess.recordingFoundUrl })
+                                }
+                              );
+                              if (res.ok) {
+                                setNotice("Recording published to classroom.");
+                                await loadSessions(courseId);
+                              }
+                            } finally {
+                              setPublishingRec(false);
+                            }
+                          }}
+                          className="px-3.5 py-2 rounded-xl bg-[#AE54C6] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                        >
+                          {publishingRec ? "Publishing…" : "Publish recording"}
+                        </button>
+                      );
+                    })()}
+                  </div>
+                </div>
+
+                {suggestions && suggestions.rows.length > 0 && (
+                  <div className="space-y-3">
+                    <div className="overflow-x-auto border border-[#F1E2F5] rounded-2xl">
+                      <table className="w-full text-left text-xs">
+                        <thead className="bg-[#FAF8FF] text-[#645F80] border-b border-[#F1E2F5]">
+                          <tr>
+                            <th className="px-3 py-2 font-bold">Student</th>
+                            <th className="px-3 py-2 font-bold">Joined via site</th>
+                            <th className="px-3 py-2 font-bold">Meet mins</th>
+                            <th className="px-3 py-2 font-bold">Matched name</th>
+                            <th className="px-3 py-2 font-bold">Suggestion</th>
+                            <th className="px-3 py-2 font-bold text-right">Confirm</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#F7EDF9]">
+                          {suggestions.rows.map((row) => {
+                            const val: boolean | undefined = suggestionMarks[row.student.id];
+                            return (
+                              <tr key={row.student.id}>
+                                <td className="px-3 py-2 font-bold text-[#303654]">
+                                  {row.student.name}
+                                </td>
+                                <td className="px-3 py-2">
+                                  {row.joinedViaSite ? "Yes" : "No"}
+                                </td>
+                                <td className="px-3 py-2">
+                                  {row.meetMinutes !== null ? `${row.meetMinutes}m` : "—"}
+                                </td>
+                                <td className="px-3 py-2 text-[#645F80]">
+                                  {row.matchedName || "—"}
+                                </td>
+                                <td className="px-3 py-2 capitalize font-semibold">
+                                  {row.suggestion}
+                                </td>
+                                <td className="px-3 py-2 text-right">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setSuggestionMarks((prev) => ({
+                                        ...prev,
+                                        [row.student.id]: !val
+                                      }))
+                                    }
+                                    className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer ${
+                                      val === undefined
+                                        ? "border-[#D9D3E6] bg-white text-[#645F80]"
+                                        : val
+                                          ? "border-emerald-400 bg-emerald-50 text-emerald-700"
+                                          : "border-rose-300 bg-rose-50 text-rose-700"
+                                    }`}
+                                  >
+                                    {val === undefined ? "Not set" : val ? "Present" : "Absent"}
+                                  </button>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        disabled={acceptingSuggestions}
+                        onClick={async () => {
+                          setAcceptingSuggestions(true);
+                          try {
+                            const res = await apiFetch(
+                              `/api/classroom/sessions/${encodeURIComponent(selectedSessionId)}/attendance/accept`,
+                              {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({ marks: suggestionMarks })
+                              }
+                            );
+                            if (res.ok) {
+                              setNotice("Attendance suggestions accepted and saved.");
+                              await loadRoster(selectedSessionId);
+                              await loadSuggestions(selectedSessionId);
+                            }
+                          } finally {
+                            setAcceptingSuggestions(false);
+                          }
+                        }}
+                        className="px-4 py-2 rounded-xl bg-[#303654] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                      >
+                        {acceptingSuggestions ? "Saving…" : "Accept all"}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
             {selectedSessionId ? (
               <form
                 onSubmit={handleSaveRoster}

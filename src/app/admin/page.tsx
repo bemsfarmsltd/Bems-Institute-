@@ -12,6 +12,7 @@ import { UserAvatar } from "@/components/UserAvatar";
 import { CountUp } from "@/components/CountUp";
 import { AuditLogPanel } from "@/components/AuditLogPanel";
 import { AdminHeroSlidesPanel } from "@/components/admin/AdminHeroSlidesPanel";
+import { AdminGoogleMeetCard } from "@/components/admin/AdminGoogleMeetCard";
 import { AdminCourseEditorModal, type EditableAdminCourse } from "@/components/admin/AdminCourseEditorModal";
 import type { UserRole } from "@/types/lms";
 import {
@@ -457,6 +458,7 @@ function AdminDashboardContent() {
     | "notification"
     | "account"
     | "email"
+    | "integrations"
   >("general");
   const [tutorApps, setTutorApps] = useState<
     Array<{
@@ -4881,6 +4883,7 @@ function AdminDashboardContent() {
                     { id: "course-tutors", label: "Course tutors", icon: GraduationCap },
                     { id: "tutor-applications", label: "Tutor applications", icon: ClipboardList },
                     { id: "hero-slides", label: "Home page slides", icon: ImageIcon },
+                    { id: "integrations", label: "Integrations", icon: Globe },
                     { id: "audit", label: "Audit log", icon: History },
                     { id: "security", label: "Security", icon: Shield },
                     { id: "notification", label: "Notification Settings", icon: Bell },
@@ -4906,6 +4909,7 @@ function AdminDashboardContent() {
                               | "notification"
                               | "account"
                               | "email"
+                              | "integrations"
                           )
                         }
                         className={`m-press w-full flex items-center gap-3 px-4 py-3 rounded-lg text-[14px] font-semibold transition-colors cursor-pointer ${
@@ -6091,6 +6095,8 @@ function AdminDashboardContent() {
                   )}
 
                   {settingsSubTab === "hero-slides" && <AdminHeroSlidesPanel />}
+
+                  {settingsSubTab === "integrations" && <AdminGoogleMeetCard />}
 
                   {settingsSubTab === "audit" && <AuditLogPanel />}
 
